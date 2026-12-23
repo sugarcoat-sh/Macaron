@@ -31,6 +31,8 @@ export interface FakeDevice {
   packages?: Record<string, { uid: number }>;
   installFailure?: string;
   screen?: 'truncated';
+  /** What uiautomator prints, one after another. */
+  ui?: string[];
   logcat?: 'dies';
   abis?: string;
   snapshots?: 'fail';
@@ -74,6 +76,8 @@ export class FakeSdk {
   readonly home = realpathSync(mkdtempSync(join(tmpdir(), 'macaron-cli-')));
   readonly sdk = join(this.home, 'sdk');
   readonly env: NodeJS.ProcessEnv;
+  /** What starts Macaron. */
+  readonly command = COMMAND;
   /** Where commands run. */
   cwd = this.home;
 

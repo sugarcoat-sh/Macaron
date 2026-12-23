@@ -19,8 +19,8 @@ macaron sign app-release-unsigned.apk --key release
 
 Leave out an argument and Macaron asks. Add `--json` and it never does.
 
-> **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, input and signing work
-> today. Publishing, the MCP server and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also lists
+> **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, the user interface and signing
+> work today. Publishing, the MCP server and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also lists
 > [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
 
 ## Install
@@ -65,6 +65,24 @@ macaron sign app/build/outputs/bundle/release/app-release.aab --key upload
 Macaron keeps app signing, upload and debug keys apart, never overwrites a key or a signature unasked, and verifies what it signed.
 Passwords come from a prompt, the environment, or the credential store of your operating system, and are never written to a file.
 [docs/signing.md](docs/signing.md) explains which key you need, backups, and signing in CI.
+
+## Tab completion
+
+```bash
+macaron completion install                      # zsh, bash and fish. "macaron setup" offers it as well
+```
+
+Tab then completes commands and options, and also the names of your devices, emulators, installed apps and keys. For PowerShell, add
+`macaron completion script powershell | Out-String | Invoke-Expression` to your `$PROFILE`.
+
+## Using the screen
+
+```bash
+macaron ui inspect                              # the texts, buttons and fields on the screen
+macaron ui tap "Sign in"                        # waits for the button, then taps it
+macaron ui tap --id email && macaron input text ada@example.com
+macaron ui wait Welcome --timeout 30s
+```
 
 ## For scripts and coding agents
 

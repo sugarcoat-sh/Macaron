@@ -52,4 +52,5 @@ export {
 } from './sdk.ts';
 export { DEFAULT_API_LEVEL, type SetupOptions } from './setup.ts';
 export type { Signing, SignOptions, SignResult } from './signing.ts';
+export type { Ui, UiTarget, UiWaitOptions } from './ui.ts';
 export { parseDuration } from './util.ts';

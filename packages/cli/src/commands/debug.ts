@@ -12,7 +12,7 @@ import {
 import { z } from 'zod';
 import { defineCommand } from '../define.ts';
 import type { Terminal } from '../terminal.ts';
-import { DEVICE_ERRORS } from './shared.ts';
+import { DEVICE_ERRORS, suggestApps } from './shared.ts';
 
 const DEFAULT_LINES = 500;
 
@@ -84,6 +84,7 @@ export const logs = defineCommand({
     { command: 'macaron logs --app com.example.app --json', description: 'Structured entries for scripts' },
     { command: 'macaron logs --since 1h --output app.log', description: 'Save logs to a file' },
   ],
+  suggest: { app: suggestApps },
   event: logEventSchema,
   streams: (input) => input.follow && input.output === undefined,
   stream: async function* (context, input) {

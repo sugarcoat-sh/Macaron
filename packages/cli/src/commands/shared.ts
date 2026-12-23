@@ -5,7 +5,7 @@ import {
   type MacaronErrorCode,
 } from '@sugarcoat.sh/macaron-core';
 import { z } from 'zod';
-import type { CommandContext } from '../define.ts';
+import type { CommandContext, Suggestion } from '../define.ts';
 import type { Terminal } from '../terminal.ts';
 
 /** Errors any command that talks to a device can end with. */
@@ -63,6 +63,21 @@ export async function pickApp(context: CommandContext): Promise<string | undefin
     apps.map((app) => ({ value: app.package, label: app.package })),
   );
 }
+
+/** For Tab: the apps the user installed. */
+export async function suggestApps(context: CommandContext): Promise<Suggestion[]> {
+  const device = await context.device();
+  const apps = await device.apps.list({ signal: context.signal });
+  return apps.map((app) => ({ value: app.package }));
+}
+
+/** For Tab: emulators, those that are running or are not, or all. */
+export const suggestEmulators =
+  (running?: boolean) =>
+  async ({ macaron, signal }: CommandContext): Promise<Suggestion[]> =>
+    (await macaron.emulators.list({ signal }))
+      .filter((emulator) => running === undefined || emulator.running === running)
+      .map((emulator) => ({ value: emulator.name, hint: `API ${emulator.apiLevel ?? '?'}` }));
 
 export async function pickConnectedDevice(
   context: CommandContext,

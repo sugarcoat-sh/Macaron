@@ -16,7 +16,7 @@ import {
 import { z } from 'zod';
 import { type CommandContext, defineCommand } from '../define.ts';
 import { formatEntry } from './debug.ts';
-import { DEVICE_ERRORS, sizeText } from './shared.ts';
+import { DEVICE_ERRORS, sizeText, suggestEmulators } from './shared.ts';
 
 const PROJECT_ERRORS = [
   'PROJECT_NOT_FOUND',
@@ -259,6 +259,7 @@ export const run = defineCommand({
     'APP_INSTALL_FAILED',
     'APP_LAUNCH_FAILED',
   ],
+  suggest: { emulator: suggestEmulators() },
   examples: [
     { command: 'macaron run', description: 'Build and run the debug variant' },
     {

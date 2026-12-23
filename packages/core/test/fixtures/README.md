@@ -11,3 +11,5 @@ api.adoptium.net.
 
 `apksigner-*.txt` (build tools 36.0.0), `jarsigner-*.txt` and `keytool-list.txt` (OpenJDK 17) describe files signed with
 throwaway keys. In the `tampered` ones a file was changed after signing, and in `jarsigner-added.txt` one was added.
+
+`ui-settings.xml` is the main screen of the Settings app on an `android-35;default;x86_64` emulator.

@@ -40,6 +40,12 @@ export interface CommandContext {
   invoke<R>(command: Erased<R>, input: Record<string, unknown>): Promise<R>;
 }
 
+/** One of the values that Tab completes. */
+export interface Suggestion {
+  value: string;
+  hint?: string;
+}
+
 type PromptFor<T> = (context: CommandContext, input: Record<string, unknown>) => Promise<T | undefined>;
 
 /**
@@ -73,6 +79,13 @@ export interface Command<
   plan?(context: CommandContext, input: z.output<I>): Promise<Plan>;
   /** Asked for when the value was not given and the terminal is interactive. */
   prompt?: { [K in keyof z.output<I>]?: PromptFor<z.output<I>[K]> };
+  /** What Tab completes a parameter to, where that is not simply the choices its prompt offers. */
+  suggest?: {
+    [K in keyof z.output<I>]?: (
+      context: CommandContext,
+      input: Record<string, unknown>,
+    ) => Promise<Suggestion[]>;
+  };
   /** Asked last in an interactive terminal, for optional settings that few people need. */
   refine?(context: CommandContext, input: Record<string, unknown>): Promise<Partial<z.input<I>>>;
   /** --timeout limits a phase of the command, which reports it better than a general timeout would. */

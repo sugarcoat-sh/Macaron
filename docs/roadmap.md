@@ -6,17 +6,17 @@
 | 2. Devices and emulators | Done |
 | 3. Development workflows | Done, except scrcpy |
 | 4. Signing | Done |
-| 5. Agent integration | Started: command schemas |
+| 5. Agent integration | Started: command schemas, UI inspection |
 | 6. Desktop application | Not started |
-| 7. Distribution | Started: standalone builds, CI |
+| 7. Distribution | Started: standalone builds, CI, tab completion |
 
 ## Next
 
-**Phase 5.** UI hierarchy inspection and the MCP server. Commands already carry the schemas and the destructive flag it needs.
+**Phase 5.** The MCP server. Commands already carry the schemas and the destructive flag it needs.
 
 **Phase 6.** `macaron rpc --stdio`, then the Vue and Tauri application.
 
-**Phase 7.** Shell completions, installers, code signing and notarisation, release workflow, Google Play publishing.
+**Phase 7.** Installers, code signing and notarisation, release workflow, Google Play publishing.
 
 **Later.** Mirroring and recording the screen with scrcpy as an optional tool.
 
@@ -36,8 +36,18 @@ With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator
 - A Capacitor 8 project: discovery, build and launch.
 - Installing `.aab` and `.apks` files with bundletool 1.18.3.
 - Following logs across an app restart, and watching devices.
-- The prompts, through a pseudo-terminal.
+- Finding and tapping elements on the screen.
+- The prompts, and tab completion in bash, zsh and fish, through a pseudo-terminal.
 - Signing keys in JKS and PKCS12 keystores, with passwords in GNOME Keyring, and without any credential store.
+
+On macOS and Windows, by CI on every push:
+
+- Unit tests, `java install` and `setup` against simulated servers, and the standalone build.
+- Building a Gradle project, and creating keys, signing and verifying with the real tools.
+- Storing passwords in the macOS Keychain and the Windows Credential Manager.
+- On macOS also every command against simulated tools, and tab completion in zsh and bash.
+
+By hand, on macOS with Apple silicon: `macaron setup` and `macaron run`.
 
 Only against simulated tools (`packages/cli/test/integration`):
 
@@ -48,7 +58,6 @@ Only against simulated tools (`packages/cli/test/integration`):
 
 Not at all:
 
-- macOS and Windows. Paths, discovery and starting `.bat` files on Windows have unit tests, which ran on Linux.
+- Emulators and devices on Windows.
 - Emulators with hardware acceleration or a window.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.
-- The CI workflow.

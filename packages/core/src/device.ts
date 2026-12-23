@@ -12,6 +12,7 @@ import type { OperationOptions } from './progress.ts';
 import { bootStage, waitForBoot } from './readiness.ts';
 import { parseScreenSize, Screen } from './screen.ts';
 import type { AndroidSdk } from './sdk.ts';
+import { Ui } from './ui.ts';
 import { sleep, toNumber } from './util.ts';
 
 /** What device objects need from the rest of Macaron. Internal. */
@@ -117,6 +118,7 @@ export class Device {
   readonly logs: Logs;
   readonly screen: Screen;
   readonly input: Input;
+  readonly ui: Ui;
   readonly files: Files;
   readonly network: Network;
   readonly #context: DeviceContext;
@@ -129,6 +131,7 @@ export class Device {
     this.logs = new Logs(this, context);
     this.screen = new Screen(this, context);
     this.input = new Input(this, context);
+    this.ui = new Ui(this, context);
     this.files = new Files(this, context);
     this.network = new Network(this, context);
   }

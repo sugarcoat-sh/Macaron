@@ -94,6 +94,11 @@ async function shell(device, line) {
   if (line.startsWith('am start'))
     return say('Starting: Intent\nStatus: ok\nLaunchState: COLD\nTotalTime: 120\nComplete');
   if (line.startsWith('input ')) return;
+  if (line.includes('uiautomator dump')) {
+    // One screen for each time it is asked, and the last from then on.
+    const asked = readFileSync(join(sdk, 'calls.log'), 'utf8').split('uiautomator dump').length - 1;
+    return say(device.ui[Math.min(asked, device.ui.length) - 1]);
+  }
   die(`/system/bin/sh: ${line}: inaccessible or not found`, 127);
 }
 

@@ -101,6 +101,9 @@ The same information is available as JSON from `macaron schema`, and as text fro
 | `PORT_RULE_NOT_FOUND` | 4 |
 | `PORT_UNAVAILABLE` | 1 |
 | `SCREEN_CAPTURE_FAILED` | 1 |
+| `UI_UNAVAILABLE` | 1 |
+| `ELEMENT_NOT_FOUND` | 4 |
+| `ELEMENT_AMBIGUOUS` | 4 |
 | `OPERATION_CANCELLED` | 130 |
 | `OPERATION_TIMEOUT` | 5 |
 | `INTERNAL_ERROR` | 1 |
@@ -1568,6 +1571,89 @@ macaron screen capture
 macaron screen capture home.png --json
 ```
 
+## ui
+
+Inspect and use what is on the screen.
+
+### macaron ui inspect
+
+List the elements on the screen.
+
+Shows the texts, buttons and fields of the window in front, as the app describes them to screen readers, and where to tap them. This includes web pages in apps. Games and other drawn content usually do not describe themselves.
+
+```text
+macaron ui inspect [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `--all` | Include containers that have no text and do nothing. |
+| `--device <device>` | Device to use: alias, id, emulator name or model. |
+
+Errors: `SDK_NOT_FOUND`, `TOOL_NOT_FOUND`, `NO_DEVICES`, `DEVICE_NOT_FOUND`, `MULTIPLE_DEVICES`, `DEVICE_UNAUTHORIZED`, `DEVICE_OFFLINE`, `DEVICE_NOT_READY`, `UI_UNAVAILABLE`.
+
+```bash
+# See what is on the screen
+macaron ui inspect
+
+# Positions and states for scripts
+macaron ui inspect --json
+```
+
+### macaron ui tap
+
+Tap an element by its text or id.
+
+Waits until the element is there and enabled, for 10 seconds unless --timeout says otherwise.
+
+```text
+macaron ui tap [text] [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<text>` | Text or description of the element, or part of it. Case does not matter. |
+| `--id <value>` | Resource id such as login, or test tag. With a text, both have to match. |
+| `--index <number>` | Which one, from 0, when several match. |
+| `--device <device>` | Device to use: alias, id, emulator name or model. |
+
+Supports `--dry-run`. Errors: `SDK_NOT_FOUND`, `TOOL_NOT_FOUND`, `NO_DEVICES`, `DEVICE_NOT_FOUND`, `MULTIPLE_DEVICES`, `DEVICE_UNAUTHORIZED`, `DEVICE_OFFLINE`, `DEVICE_NOT_READY`, `UI_UNAVAILABLE`, `ELEMENT_NOT_FOUND`, `ELEMENT_AMBIGUOUS`.
+
+```bash
+# Tap a button
+macaron ui tap "Sign in"
+
+# Focus a field, to type into it
+macaron ui tap --id email
+```
+
+### macaron ui wait
+
+Wait until an element appears or disappears.
+
+Gives up after 10 seconds unless --timeout says otherwise. Fails if it did not happen.
+
+```text
+macaron ui wait [text] [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<text>` | Text or description of the element, or part of it. Case does not matter. |
+| `--id <value>` | Resource id such as login, or test tag. With a text, both have to match. |
+| `--gone` | Wait until it is no longer there. |
+| `--device <device>` | Device to use: alias, id, emulator name or model. |
+
+Errors: `SDK_NOT_FOUND`, `TOOL_NOT_FOUND`, `NO_DEVICES`, `DEVICE_NOT_FOUND`, `MULTIPLE_DEVICES`, `DEVICE_UNAUTHORIZED`, `DEVICE_OFFLINE`, `DEVICE_NOT_READY`, `UI_UNAVAILABLE`, `ELEMENT_NOT_FOUND`, `OPERATION_TIMEOUT`.
+
+```bash
+# Wait for the next screen
+macaron ui wait Welcome
+
+# Wait until loading is done
+macaron ui wait Loading --gone --timeout 1m
+```
+
 ## input
 
 Send taps, swipes, text and keys.
@@ -2251,4 +2337,54 @@ Supports `--dry-run`. Errors: `CONFIG_INVALID`.
 ```bash
 # Stop using a default device
 macaron config unset device
+```
+
+## completion
+
+Complete commands with the Tab key.
+
+### macaron completion install
+
+Complete commands with the Tab key.
+
+Completes commands and options, and names of devices, emulators, apps, keys and files. For zsh and bash, this adds a line to your startup file. "macaron setup" offers to do this too.
+
+```text
+macaron completion install [shell] [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<shell>` | Your shell. Default: the one in the SHELL variable. |
+
+Supports `--dry-run`.
+
+```bash
+# Set it up for the shell you use
+macaron completion install
+
+# Set it up for another one
+macaron completion install fish
+```
+
+### macaron completion script
+
+Print the completion script of a shell.
+
+For setting up completion yourself, or in a package.
+
+```text
+macaron completion script <shell> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<shell>` | The shell. |
+
+```bash
+# Print the script for zsh
+macaron completion script zsh
+
+# Pipe it to "Out-String | Invoke-Expression" in your $PROFILE
+macaron completion script powershell
 ```

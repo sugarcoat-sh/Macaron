@@ -45,7 +45,8 @@ describe('download', () => {
     const target = join(temporaryDirectory(), 'file.bin');
     const events: ProgressEvent[] = [];
     await download(fetch, request(url), target, 'test', { onProgress: (event) => events.push(event) });
-    expect(ranges).toEqual([undefined, 'bytes=70000-']);
+    // How much of what was sent arrives before the connection breaks is up to the system.
+    expect(ranges).toEqual([undefined, expect.stringMatching(/^bytes=[1-9]\d*-$/)]);
     expect(readFileSync(target).equals(content)).toBe(true);
     expect(existsSync(`${target}.partial`)).toBe(false);
     expect(events.at(-2)?.percent).toBe(100);

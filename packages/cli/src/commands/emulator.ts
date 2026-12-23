@@ -9,7 +9,7 @@ import {
 import { z } from 'zod';
 import { type CommandContext, defineCommand } from '../define.ts';
 import { sdkInstall } from './environment.ts';
-import { dateText, sizeText } from './shared.ts';
+import { dateText, sizeText, suggestEmulators } from './shared.ts';
 
 const nameField = z.string().min(1).describe('Emulator name.').meta({ placeholder: 'name' });
 
@@ -423,6 +423,7 @@ export const emulatorStart = defineCommand({
       description: 'Start it in CI',
     },
   ],
+  suggest: { name: suggestEmulators(false) },
   plan: async (context, { name }) => {
     const emulator = await context.macaron.emulators.get(await nameToStart(context, name), {
       signal: context.signal,
@@ -471,6 +472,7 @@ export const emulatorStop = defineCommand({
         : undefined;
     },
   },
+  suggest: { name: suggestEmulators(true) },
   plan: async (context, { name }) => ({
     summary: `Shut down ${await runningEmulator(context, name)}.`,
     effects: ['Running apps are closed'],
@@ -495,6 +497,7 @@ export const emulatorRestart = defineCommand({
   examples: [
     { command: 'macaron emulator restart pixel-9 --cold-boot --wait', description: 'Boot from scratch' },
   ],
+  suggest: { name: suggestEmulators(true) },
   plan: async (context, { name }) => ({
     summary: `Restart ${await runningEmulator(context, name)}.`,
     effects: ['Running apps are closed'],

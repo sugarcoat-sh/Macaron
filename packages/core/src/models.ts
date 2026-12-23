@@ -232,6 +232,36 @@ export const screenshotSchema = z.object({
 });
 export type Screenshot = z.infer<typeof screenshotSchema>;
 
+export const UI_STATES = [
+  'clickable',
+  'long-clickable',
+  'scrollable',
+  'checkable',
+  'checked',
+  'focused',
+  'selected',
+  'disabled',
+  'password',
+] as const;
+
+export const uiElementSchema = z.object({
+  depth: z.number().describe('How deeply it is nested in the other elements listed.'),
+  type: z.string().describe('Class without its package, such as EditText.'),
+  text: z.string().nullable(),
+  description: z.string().nullable().describe('What screen readers say, such as the name of an icon.'),
+  id: z.string().nullable().describe('Resource id or test tag, such as com.example.app:id/login.'),
+  states: z.array(z.enum(UI_STATES)),
+  center: z.object({ x: z.number(), y: z.number() }).describe('Where to tap it, in pixels.'),
+  bounds: z.object({ left: z.number(), top: z.number(), width: z.number(), height: z.number() }),
+});
+export type UiElement = z.infer<typeof uiElementSchema>;
+
+export const uiSnapshotSchema = z.object({
+  app: z.string().nullable().describe('Package name of the app the window belongs to.'),
+  elements: z.array(uiElementSchema),
+});
+export type UiSnapshot = z.infer<typeof uiSnapshotSchema>;
+
 export const doctorCheckSchema = z.object({
   id: z.string(),
   title: z.string(),

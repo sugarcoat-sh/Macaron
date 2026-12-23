@@ -1,12 +1,7 @@
-import {
-  type Device,
-  Macaron,
-  MacaronError,
-  type MacaronErrorCode,
-  parseDuration,
-} from '@sugarcoat.sh/macaron-core';
+import { Macaron, MacaronError, type MacaronErrorCode, parseDuration } from '@sugarcoat.sh/macaron-core';
 import { Command as Commander, CommanderError, Option } from 'commander';
 import { COMMANDS, GROUPS } from './commands/index.ts';
+import { createContext, resolveInput } from './context.ts';
 import type { AnyCommand, CommandContext, Example, GlobalOptions } from './define.ts';
 import { exitCodeFor } from './exit-codes.ts';
 import { DEVICE_OPTION, GLOBAL_OPTIONS, type Parameter, parametersOf } from './options.ts';
@@ -45,43 +40,6 @@ function readGlobals(raw: Record<string, unknown>): GlobalOptions {
   };
 }
 
-function label(parameter: Parameter): string {
-  return parameter.flag ?? `<${parameter.placeholder}>`;
-}
-
-/** Fills in missing values by asking, then validates the result against the command's schema. */
-async function resolveInput(command: AnyCommand, given: Record<string, unknown>, context: CommandContext) {
-  const parameters = parametersOf(command);
-  const input = { ...given };
-  for (const parameter of parameters) {
-    const ask = command.prompt?.[parameter.name];
-    if (input[parameter.name] !== undefined || !ask || !context.prompts) continue;
-    // --yes accepts defaults, so only values without one are still asked for.
-    if (context.options.yes && !parameter.required) continue;
-    const answer = await ask(context, input);
-    if (answer !== undefined) input[parameter.name] = answer;
-  }
-  if (command.refine && context.prompts && !context.options.yes) {
-    Object.assign(input, await command.refine(context, input));
-  }
-  const missing = parameters.filter((parameter) => parameter.required && input[parameter.name] === undefined);
-  if (missing.length > 0) {
-    throw new MacaronError('MISSING_ARGUMENT', `Missing ${missing.map(label).join(', ')}.`, {
-      suggestion: `Example: ${command.examples[0].command}`,
-      details: { missing: missing.map((parameter) => parameter.name) },
-    });
-  }
-  const parsed = command.input.safeParse(input);
-  if (parsed.success) return parsed.data;
-  const problems = parsed.error.issues.map((issue) => {
-    const parameter = parameters.find((entry) => entry.name === issue.path[0]);
-    return `${parameter ? label(parameter) : issue.path.join('.')}: ${issue.message}`;
-  });
-  throw new MacaronError('INVALID_ARGUMENT', problems.join('\n'), {
-    suggestion: `See "macaron ${command.path.join(' ')} --help".`,
-  });
-}
-
 async function confirmDestructive(
   command: AnyCommand,
   input: Record<string, unknown>,
@@ -98,30 +56,6 @@ async function confirmDestructive(
   const effects = plan.effects.map((effect) => `\n  - ${effect}`).join('');
   if (!(await context.prompts.confirm(`${plan.summary}${effects}\nContinue?`))) {
     throw new MacaronError('OPERATION_CANCELLED', 'Cancelled. Nothing was changed.');
-  }
-}
-
-async function selectDevice(
-  macaron: Macaron,
-  reference: string | undefined,
-  prompts: Prompts | undefined,
-  signal: AbortSignal,
-): Promise<Device> {
-  try {
-    return await macaron.devices.select(reference, { signal });
-  } catch (error) {
-    const ambiguous = error instanceof MacaronError && error.code === 'MULTIPLE_DEVICES';
-    if (!ambiguous || !prompts || reference !== undefined) throw error;
-    const devices = await macaron.devices.list({ signal });
-    const id = await prompts.select(
-      'Which device?',
-      devices.map((device) => ({
-        value: device.id,
-        label: device.name,
-        hint: `${device.id}, ${device.status}`,
-      })),
-    );
-    return macaron.devices.get(id, { signal });
   }
 }
 
@@ -159,24 +93,10 @@ async function execute(
     }, timeout);
   }
 
-  let selected: Promise<Device> | undefined;
-  const context: CommandContext = {
-    macaron,
-    signal,
-    options,
-    terminal,
+  const context = createContext(
+    { macaron, signal, options, terminal, prompts, onProgress: (event) => terminal.progress(event) },
     prompts,
-    onProgress: (event) => terminal.progress(event),
-    device: () => {
-      // Kept, so that a command never asks twice and never changes target halfway.
-      selected ??= selectDevice(macaron, options.device, prompts, signal);
-      return selected;
-    },
-    invoke: async (other, input) => {
-      if (!other.run) throw new Error(`${other.path.join(' ')} cannot be used by another command.`);
-      return other.run(context, await resolveInput(other, input, context));
-    },
-  };
+  );
 
   let streaming = false;
   try {
@@ -388,6 +308,12 @@ export async function main(argv: readonly string[], options: RunOptions = {}): P
   const streams = options.streams ?? { stdin: process.stdin, stdout: process.stdout, stderr: process.stderr };
   const env = options.env ?? process.env;
   const signal = options.signal ?? new AbortController().signal;
+  // Not a command, as nobody types it: the completion scripts do.
+  if (argv[0] === '__complete') {
+    const { answer } = await import('./completion.ts');
+    streams.stdout.write(await answer(argv.slice(1), { env, streams }));
+    return 0;
+  }
   let exitCode = 0;
   const program = createProgram(async (command, input, raw) => {
     exitCode = await execute(command, input, readGlobals(raw), { streams, env, signal });

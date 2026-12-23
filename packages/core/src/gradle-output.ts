@@ -1,4 +1,5 @@
 import type { BuildProblem, TestFailure } from './models.ts';
+import { decodeXml } from './util.ts';
 
 const PATH = String.raw`((?:/?[A-Za-z]:)?[^:\s][^:\r\n]*\.\w+)`;
 
@@ -94,16 +95,6 @@ export function parseGradleProgress(line: string): string | undefined {
   if (task?.[1]) return line.startsWith('> Configure') ? `Configuring ${task[1]}` : task[1];
   if (/^Starting a Gradle Daemon/.test(line)) return 'Starting Gradle';
   return /^Downloading (https?:\S+)/.test(line) ? 'Downloading Gradle' : undefined;
-}
-
-const ENTITIES: Record<string, string> = { lt: '<', gt: '>', amp: '&', quot: '"', apos: "'" };
-
-function decodeXml(text: string): string {
-  return text.replace(/&(?:#x([\da-fA-F]+)|#(\d+)|(\w+));/g, (entity, hex, decimal, name) => {
-    if (hex) return String.fromCodePoint(Number.parseInt(hex, 16));
-    if (decimal) return String.fromCodePoint(Number(decimal));
-    return ENTITIES[name] ?? entity;
-  });
 }
 
 export interface TestReport {

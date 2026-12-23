@@ -50,6 +50,10 @@ await device.input.tap(540, 1200);
 await device.input.text('hello world');
 await device.input.key('enter');
 
+const { elements } = await device.ui.inspect(); // texts, buttons and fields, with their positions
+await device.ui.tap({ text: 'Sign in' }); // waits until it is there and enabled
+await device.ui.waitFor({ id: 'welcome' }, { timeout: 30_000 });
+
 await device.files.push('./photo.jpg', '/sdcard/Pictures/');
 await device.files.list('/sdcard/Pictures');
 await device.network.reverse(3000, 3000); // localhost:3000 on the device is port 3000 of this computer

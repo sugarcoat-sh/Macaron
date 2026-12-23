@@ -15,6 +15,7 @@ adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, ja
 - `adb.ts` runs `adb`, parses its output and translates its errors.
 - `device.ts` is a device, with `apps`, `files`, `network`, `logs`, `screen` and `input` on it.
 - `readiness.ts` decides when Android is usable, for emulators and devices alike.
+- `ui.ts` reads what is on the screen and finds elements in it.
 - `emulators.ts` manages virtual devices and the life of the emulator process.
 - `project.ts` finds projects, `gradle.ts` builds and tests them, and `gradle-output.ts` makes sense of what Gradle prints.
 - `keys.ts` keeps signing keys, `credentials.ts` their passwords, and `signing.ts` signs and verifies.
@@ -24,7 +25,8 @@ adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, ja
 
 **CLI** commands are plain objects (`define.ts`) with an input schema, an output schema, prompts, examples and a `run` function.
 `program.ts` turns them into a Commander program. `macaron schema`, `--help` and `docs/cli.md` are generated from the same
-objects, and tests check that every example parses.
+objects, and tests check that every example parses. So is what the Tab key offers: the shell scripts in `shells.ts` ask
+`completion.ts` each time, which runs the prompt of a parameter to learn the choices it would give. They never go out of date.
 
 ## Decisions
 
@@ -86,6 +88,10 @@ bookkeeping. Apps that share a user id are shown together.
 
 **Success and exit code always agree.** `macaron doctor` therefore exits with 0 even when it finds problems. `doctor --strict` turns
 them into an error, for CI.
+
+**Elements are found by what they say.** `ui tap "Sign in"` survives another screen size, where coordinates do not. It relies on
+`uiautomator`, which is part of Android and needs nothing installed on the device, but takes about a second and waits for the
+screen to be still. If that turns out too slow, a helper app on the device would be the alternative.
 
 **App labels are not listed.** Android has no command that returns them, and reading them would mean downloading every APK.
 `app install` shows the label, as it has the APK at hand.

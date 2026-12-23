@@ -16,6 +16,7 @@ import {
 } from '@sugarcoat.sh/macaron-core';
 import { z } from 'zod';
 import { type CommandContext, defineCommand } from '../define.ts';
+import { completionInstalled, installCompletion } from './completion.ts';
 import { sizeText } from './shared.ts';
 
 const packagesField = z
@@ -39,6 +40,21 @@ const INSTALL_ERRORS = [
   'LICENSES_NOT_ACCEPTED',
   'SDK_INSTALL_FAILED',
 ] as const;
+
+/** Setting up a computer is the one moment to ask about this, and only someone at a terminal can use it. */
+async function offerCompletion({ macaron, prompts, options, terminal }: CommandContext): Promise<void> {
+  if (!prompts || options.yes) return;
+  terminal.endProgress();
+  try {
+    const completion = await completionInstalled(macaron);
+    if (!completion || completion.installed) return;
+    if (await prompts.confirm(`Complete macaron commands with the Tab key in ${completion.shell}?`, true))
+      await installCompletion(completion.shell, macaron);
+  } catch (error) {
+    if (error instanceof MacaronError && error.code === 'OPERATION_CANCELLED') return;
+    terminal.note(`Could not set up tab completion: ${(error as Error).message}`);
+  }
+}
 
 export const setup = defineCommand({
   path: ['setup'],
@@ -114,8 +130,13 @@ export const setup = defineCommand({
       ],
     };
   },
-  run: ({ macaron, signal, onProgress }, input) =>
-    macaron.setup({ ...setupOptions(input), acceptLicenses: input.acceptLicenses, signal, onProgress }),
+  run: async (context, input) => {
+    const { macaron, signal, onProgress } = context;
+    const { acceptLicenses } = input;
+    const result = await macaron.setup({ ...setupOptions(input), acceptLicenses, signal, onProgress });
+    await offerCompletion(context);
+    return result;
+  },
   render: ({ terminal }, { sdkPath, steps }) => {
     for (const step of steps) {
       terminal.line(
@@ -380,6 +401,13 @@ export const sdkUninstall = defineCommand({
     'CONFIRMATION_REQUIRED',
   ],
   examples: [{ command: 'macaron sdk uninstall "build-tools;35.0.0"', description: 'Remove an old version' }],
+  suggest: {
+    packages: async ({ macaron }) =>
+      (await macaron.sdk.packages()).map(({ path, description }) => ({
+        value: path,
+        hint: description ?? undefined,
+      })),
+  },
   plan: async ({ macaron, signal }, { packages }) => {
     const wanted = new Set(packages.map((name) => name.replaceAll('/', ';')));
     const affected = (await macaron.emulators.list({ signal })).filter(

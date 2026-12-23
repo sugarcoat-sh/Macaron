@@ -577,6 +577,10 @@ export const sign = defineCommand({
       description: 'Sign in CI, with the password in MACARON_KEYSTORE_PASSWORD',
     },
   ],
+  suggest: {
+    key: async ({ macaron, signal }) =>
+      (await macaron.keys.list({ signal })).map((key) => ({ value: key.name, hint: PURPOSES[key.purpose] })),
+  },
   prompt: {
     file: askArtifact,
     key: async (context, { keystore }) =>

@@ -1,5 +1,6 @@
 import type { AnyCommand } from '../define.ts';
 import * as app from './app.ts';
+import * as completion from './completion.ts';
 import * as debug from './debug.ts';
 import * as device from './device.ts';
 import * as emulator from './emulator.ts';
@@ -9,6 +10,7 @@ import * as meta from './meta.ts';
 import * as network from './network.ts';
 import * as project from './project.ts';
 import * as signing from './signing.ts';
+import * as ui from './ui.ts';
 
 export const GROUPS: Record<string, string> = {
   project: 'Inspect Android projects.',
@@ -17,6 +19,7 @@ export const GROUPS: Record<string, string> = {
   'emulator snapshot': 'Save and restore the state of emulators.',
   app: 'Install, launch and manage apps.',
   screen: 'Capture the screen.',
+  ui: 'Inspect and use what is on the screen.',
   input: 'Send taps, swipes, text and keys.',
   key: 'Manage the keys that apps are signed with.',
   file: 'Copy, list and manage files on a device.',
@@ -24,6 +27,7 @@ export const GROUPS: Record<string, string> = {
   sdk: 'Inspect the Android SDK and manage its packages.',
   java: 'Find, install and choose Java.',
   config: 'Read and change configuration.',
+  completion: 'Complete commands with the Tab key.',
 };
 
 /** Every command, in the order shown in help and documentation. */
@@ -87,6 +91,9 @@ export const COMMANDS: readonly AnyCommand[] = [
   app.appExtract,
   debug.logs,
   debug.screenCapture,
+  ui.uiInspect,
+  ui.uiTap,
+  ui.uiWait,
   debug.inputTap,
   debug.inputSwipe,
   debug.inputText,
@@ -117,6 +124,8 @@ export const COMMANDS: readonly AnyCommand[] = [
   environment.configGet,
   environment.configSet,
   environment.configUnset,
+  completion.completionInstall,
+  completion.completionScriptCommand,
   meta.raw,
   meta.schema,
 ];
