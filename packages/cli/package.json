@@ -1,6 +1,6 @@
 {
   "name": "@sugarcoat.sh/macaron",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Android development, made sweet. One CLI and typed API for devices, emulators, apps and logs.",
   "license": "MIT",
   "repository": {
@@ -34,7 +34,7 @@
   "dependencies": {
     "@clack/prompts": "^1.9.0",
     "@modelcontextprotocol/server": "^2.6.0",
-    "@sugarcoat.sh/macaron-core": "0.0.1",
+    "@sugarcoat.sh/macaron-core": "0.0.2",
     "commander": "^15.1.0",
     "zod": "^4.6.7"
   }
