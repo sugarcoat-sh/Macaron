@@ -6,6 +6,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -129,7 +130,10 @@ export class FakeSdk {
   }
 
   write(state: State): void {
-    writeFileSync(join(this.sdk, 'state.json'), JSON.stringify(state));
+    // In one step, as the tools may be reading it.
+    const file = join(this.sdk, 'state.json');
+    writeFileSync(`${file}.test`, JSON.stringify(state));
+    renameSync(`${file}.test`, file);
   }
 
   /** Command lines of a tool, in the order they were run. */
