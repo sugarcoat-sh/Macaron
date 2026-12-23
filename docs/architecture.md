@@ -20,6 +20,7 @@ adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, ja
 - `ui.ts` reads what is on the screen and finds elements in it.
 - `emulators.ts` manages virtual devices and the life of the emulator process.
 - `project.ts` finds projects, `gradle.ts` builds and tests them, and `gradle-output.ts` makes sense of what Gradle prints.
+- `play.ts` publishes to Google Play, and `artifacts.ts` tells which app a file is.
 - `keys.ts` keeps signing keys, `credentials.ts` their passwords, and `signing.ts` signs and verifies.
 - `run.ts` and `setup.ts` combine the others into one step.
 - `download.ts`, `zip.ts` and `lock.ts` fetch, verify and unpack things, one process at a time.

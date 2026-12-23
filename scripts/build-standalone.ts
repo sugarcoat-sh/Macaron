@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
+import { formatNotices, nodeRuntime, npmPackages } from './notices.ts';
 
 const root = resolve(import.meta.dirname, '..');
 const out = join(root, 'build/standalone');
@@ -15,7 +16,7 @@ const executable = join(out, windows ? 'macaron.exe' : 'macaron');
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-await build({
+const { metafile } = await build({
   entryPoints: [join(root, 'packages/cli/dist/bin.js')],
   outfile: join(out, 'macaron.cjs'),
   bundle: true,
@@ -23,7 +24,12 @@ await build({
   platform: 'node',
   target: 'node24',
   format: 'cjs',
+  metafile: true,
 });
+writeFileSync(
+  join(out, 'THIRD-PARTY-NOTICES.txt'),
+  formatNotices('macaron', [nodeRuntime(), ...npmPackages(Object.keys(metafile.inputs))]),
+);
 const config = join(out, 'sea.json');
 writeFileSync(
   config,
@@ -50,5 +56,12 @@ const arguments_ = [
 ];
 if (mac) arguments_.push('--macho-segment-name', 'NODE_SEA');
 execFileSync(process.execPath, arguments_, { stdio: 'inherit' });
-if (mac) execFileSync('codesign', ['--sign', '-', executable]);
+if (mac) {
+  // Without an identity, the signature only says that the file is intact, which Apple silicon insists on.
+  const identity = process.env.APPLE_SIGNING_IDENTITY || '-';
+  const entitlements = join(root, 'packages/desktop/src-tauri/entitlements.plist');
+  const options = ['--options', 'runtime', '--entitlements', entitlements];
+  if (identity !== '-') options.push('--timestamp');
+  execFileSync('codesign', ['--sign', identity, ...options, executable], { stdio: 'inherit' });
+}
 console.log(execFileSync(executable, ['--version'], { encoding: 'utf8' }).trim(), executable);

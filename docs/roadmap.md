@@ -8,11 +8,11 @@
 | 4. Signing | Done |
 | 5. Agent integration | Done |
 | 6. Desktop application | Done, except mirroring at full speed |
-| 7. Distribution | Started: standalone builds, CI, tab completion, Google Play |
+| 7. Distribution | Ready for a first release. Signing it needs certificates, see [Releasing](releasing.md) |
 
 ## Next
 
-**Phase 7.** Installers, code signing and notarisation, release workflow.
+**Phase 7.** The first release, once there are certificates for macOS and Windows, and an npm scope.
 
 **Later.** Mirroring and recording the screen with scrcpy as an optional tool.
 
@@ -46,7 +46,8 @@ On macOS and Windows, by CI on every push:
 - On macOS also every command against simulated tools, and tab completion in zsh and bash.
 
 On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
-commands, saving, listing, loading and deleting snapshots, finding and tapping elements, tab completion in zsh, and signing.
+commands, saving, listing, loading and deleting snapshots, finding and tapping elements, tab completion in zsh, and signing. The
+desktop app was built, started, quit, and recovered from a crash there, but nobody has looked through its pages on a Mac yet.
 
 Only against simulated tools (`packages/cli/test/integration`):
 
@@ -56,5 +57,6 @@ Only against simulated tools (`packages/cli/test/integration`):
 
 Not at all:
 
-- Emulators and devices on Windows.
+- Emulators and devices on Windows. The desktop app is only built there.
+- Signing with a Developer ID or on Windows, and notarisation.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.

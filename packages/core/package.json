@@ -3,6 +3,11 @@
   "version": "0.1.0",
   "description": "Programmatic API for Android development tooling. The engine behind Macaron.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sugarcoat-sh/Macaron.git",
+    "directory": "packages/core"
+  },
   "type": "module",
   "engines": {
     "node": ">=24"

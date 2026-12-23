@@ -21,6 +21,8 @@ const macaron = new Macaron({
 | `macaron.java` | `list`, `current`, `inspect`, `install` |
 | `macaron.keys` | `list`, `get`, `create`, `createDebug`, `import`, `exportCertificate`, `backup`, `delete`, `remember`, `forget`, `unlock` |
 | `macaron.signing` | `sign`, `info`, `verify` |
+| `macaron.play` | `status`, `publish`, `promote`, `rollout` |
+| `macaron.artifacts` | `read`: which app an APK or App Bundle is |
 | `macaron.config` | `get`, `inspect`, `set` |
 | `macaron.project()` | Finds a project, with `info`, `build`, `test` and `clean` |
 | `macaron.run()` | Builds an app, installs and launches it |
@@ -93,6 +95,17 @@ const { signature } = await macaron.signing.sign('app-release-unsigned.apk', { k
 
 Passwords come from `passwords`, the environment, the credential store, or `askPasswords`, in that order. See
 [Signing](signing.md).
+
+## Google Play
+
+```ts
+await macaron.play.publish('app-release-signed.aab', { notes: { 'en-US': 'Faster start' } }); // to internal testers
+await macaron.play.promote('com.example.app', { from: 'internal', to: 'production', rollout: 10 });
+await macaron.play.rollout('com.example.app', { rollout: 50 });
+```
+
+These take effect without asking, so ask first. They throw `ROLLOUT_ACTIVE` rather than ending a rollout or draft, unless `replace` is
+`true`. See [Publishing](publishing.md) for the service account.
 
 ## Setup
 

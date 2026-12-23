@@ -26,7 +26,7 @@ Anything that deletes something first tells what it is about to do.
 
 ## Building it
 
-It is not published yet. Building it takes Node.js 24, [Rust](https://rustup.rs) and, depending on the system:
+There is no [release](getting-started.md) yet. Building it takes Node.js 24, [Rust](https://rustup.rs) and, depending on the system:
 
 - **Linux**: WebKitGTK 4.1. On Debian and Ubuntu:
   `sudo apt install libwebkit2gtk-4.1-dev build-essential libssl-dev librsvg2-dev libayatana-appindicator3-dev`

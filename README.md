@@ -26,7 +26,7 @@ Leave out an argument and Macaron asks. Add `--json` and it never does.
 
 ## Install
 
-Macaron is not published yet. To run it from source you need Node.js 24 or newer:
+There is no release yet, so for now it is built from source, with Node.js 24 or newer:
 
 ```bash
 npm install
@@ -34,7 +34,7 @@ npm run build
 npm link --workspace @sugarcoat.sh/macaron      # puts "macaron" on your PATH
 ```
 
-`npm run standalone` builds a single executable in `build/standalone` that needs no Node.js installation.
+[Getting started](docs/getting-started.md) shows the other ways, for when there is one, and leads from nothing to a running app.
 
 Then run `macaron setup`. It uses the Android SDK and Java you already have, installs what is missing, and can be run again after
 an interruption. `macaron setup --dry-run` shows what it would do. Downloads are checked against the checksums Google and
@@ -157,15 +157,20 @@ See [docs/api.md](docs/api.md).
 
 ## Documentation
 
+- [Getting started](docs/getting-started.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Command reference](docs/cli.md)
 - [API](docs/api.md)
 - [Configuration](docs/configuration.md)
+- [Emulators](docs/emulators.md)
 - [Signing](docs/signing.md)
 - [Publishing to Google Play](docs/publishing.md)
 - [Coding agents and automation](docs/agents.md)
+- [Continuous integration](docs/ci.md)
+- [Desktop application](docs/desktop.md)
 - [Architecture and decisions](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
-- [Contributing](CONTRIBUTING.md)
+- [Contributing](CONTRIBUTING.md) and [releasing](docs/releasing.md)
 
 ## Privacy
 

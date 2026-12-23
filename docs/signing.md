@@ -112,8 +112,8 @@ jobs:
     runs-on: ubuntu-latest
     environment: release # lets you require an approval, and limit which branches and tags get the secrets
     steps:
-      - uses: actions/checkout@v4
-      # Install Macaron here. It is not published yet: see the README for building it.
+      - uses: actions/checkout@v7
+      # Install Macaron here, as docs/ci.md shows.
       - run: macaron build --release --format aab
       - name: Sign
         env:
@@ -124,7 +124,7 @@ jobs:
           printf %s "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.p12"
           macaron sign app/build/outputs/bundle/release/app-release.aab \
             --keystore "$RUNNER_TEMP/release.p12" --output app-release.aab --non-interactive
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: app
           path: app-release.aab
