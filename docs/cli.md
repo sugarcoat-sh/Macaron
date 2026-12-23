@@ -86,6 +86,17 @@ The same information is available as JSON from `macaron schema`, and as text fro
 | `APP_UNINSTALL_FAILED` | 1 |
 | `APP_LAUNCH_FAILED` | 1 |
 | `APP_OPERATION_FAILED` | 1 |
+| `KEY_NOT_FOUND` | 2 |
+| `KEY_EXISTS` | 2 |
+| `KEY_AMBIGUOUS` | 2 |
+| `KEY_EXPIRED` | 1 |
+| `KEYSTORE_INVALID` | 2 |
+| `PASSWORD_REQUIRED` | 2 |
+| `PASSWORD_WRONG` | 2 |
+| `CREDENTIAL_STORE_UNAVAILABLE` | 3 |
+| `ALREADY_SIGNED` | 2 |
+| `SIGNATURE_INVALID` | 1 |
+| `SIGNING_FAILED` | 1 |
 | `PERMISSION_DENIED` | 1 |
 | `PORT_RULE_NOT_FOUND` | 4 |
 | `PORT_UNAVAILABLE` | 1 |
@@ -273,6 +284,39 @@ Supports `--dry-run`. Errors: `PROJECT_NOT_FOUND`, `PROJECT_AMBIGUOUS`, `GRADLE_
 macaron clean
 ```
 
+### macaron sign
+
+Sign an APK or App Bundle.
+
+Writes a signed copy and verifies it. APKs are aligned first, for 16 KB memory pages too. The original stays as it is. The password is asked for. Scripts provide it in MACARON_KEYSTORE_PASSWORD, and that of the key in MACARON_KEY_PASSWORD if it differs.
+
+```text
+macaron sign <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | An .apk or .aab file. |
+| `--key <name>` | Name of the key. "debug" is the one for testing. Default: signing.key in the configuration. |
+| `--keystore <file>` | Use a key in this keystore without importing it. |
+| `--alias <alias>` | Alias of the key in --keystore. Needed when there are several. |
+| `--output <file>` | File to write. Default: next to the original, ending in -signed. |
+| `--overwrite` | Replace the output file if it exists. |
+| `--replace-signature` | Sign a file that is signed already, dropping its signature. |
+
+Supports `--dry-run`. Errors: `SDK_NOT_FOUND`, `FILE_NOT_FOUND`, `UNSUPPORTED_ARTIFACT`, `FILE_EXISTS`, `ALREADY_SIGNED`, `KEY_NOT_FOUND`, `KEY_AMBIGUOUS`, `KEY_EXPIRED`, `KEYSTORE_INVALID`, `PASSWORD_REQUIRED`, `PASSWORD_WRONG`, `SIGNING_FAILED`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Sign an APK
+macaron sign app-release-unsigned.apk --key release
+
+# Sign a bundle for Google Play
+macaron sign app-release.aab --key upload
+
+# Sign in CI, with the password in MACARON_KEYSTORE_PASSWORD
+macaron sign app.apk --keystore ci.jks --alias release --output app-signed.apk
+```
+
 ### macaron logs
 
 Read, follow and filter device logs.
@@ -324,7 +368,7 @@ macaron raw <tool> [args...] [options]
 
 | Argument | Description |
 | --- | --- |
-| `<tool>` | Tool to run: adb, fastboot, emulator, sdkmanager, avdmanager, android, aapt2. |
+| `<tool>` | Tool to run: adb, fastboot, emulator, sdkmanager, avdmanager, android, aapt2, zipalign, apksigner. |
 | `<args>` | Arguments for the tool. |
 
 Errors: `SDK_NOT_FOUND`, `TOOL_NOT_FOUND`.
@@ -385,6 +429,252 @@ macaron project info
 
 # List variants for a script
 macaron project info --project apps/mobile --json
+```
+
+## sign
+
+### macaron sign info
+
+Show how an APK or App Bundle is signed.
+
+```text
+macaron sign info <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | An .apk or .aab file. |
+
+Errors: `SDK_NOT_FOUND`, `FILE_NOT_FOUND`, `UNSUPPORTED_ARTIFACT`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# See who signed an app, and how
+macaron sign info app-release.apk
+```
+
+### macaron sign verify
+
+Check the signature of an APK or App Bundle.
+
+Fails unless the file is signed, and unchanged since. For scripts, and before publishing.
+
+```text
+macaron sign verify <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | An .apk or .aab file. |
+
+Errors: `SDK_NOT_FOUND`, `FILE_NOT_FOUND`, `UNSUPPORTED_ARTIFACT`, `SIGNATURE_INVALID`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Fail if the signature is broken
+macaron sign verify app-release.apk
+```
+
+## key
+
+Manage the keys that apps are signed with.
+
+### macaron key list
+
+List signing keys.
+
+```text
+macaron key list [options]
+```
+
+Errors: `CONFIG_INVALID`.
+
+```bash
+# Show your keys, and the debug key
+macaron key list
+```
+
+### macaron key info
+
+Show the certificate and fingerprints of a key.
+
+Services such as Google Play, Firebase and Google Sign-In ask for the fingerprints. They are public.
+
+```text
+macaron key info <name> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+
+Errors: `KEY_NOT_FOUND`, `CONFIG_INVALID`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Show the fingerprints of a key
+macaron key info release
+
+# Show those of debug builds
+macaron key info debug
+```
+
+### macaron key create
+
+Create a signing key.
+
+Makes a 4096-bit RSA key in a PKCS12 keystore, with a certificate that names its owner. The password is asked for. Scripts provide it in MACARON_KEYSTORE_PASSWORD, and that of the key in MACARON_KEY_PASSWORD if it differs. "macaron key create debug" makes the debug key that all Android tools share, and needs neither.
+
+```text
+macaron key create <name> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+| `--purpose <app-signing\|upload>` | app-signing if users install what it signs, upload if Google Play signs your app itself. |
+| `--owner <name>` | Name in the certificate, of a person or company. Everyone can read it. |
+| `--organization <name>` | Organisation in the certificate. |
+| `--country <code>` | Two-letter country code in the certificate. |
+| `--years <number>` | How long the certificate is valid. Default: `30`. |
+| `--remember` | Keep the password in the credential store of the operating system. |
+
+Supports `--dry-run`. Errors: `KEY_EXISTS`, `PASSWORD_REQUIRED`, `PASSWORD_WRONG`, `CREDENTIAL_STORE_UNAVAILABLE`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Create a key step by step
+macaron key create
+
+# Create a key, asking only for its password
+macaron key create release --purpose app-signing --owner "Ada Lovelace"
+
+# Create the shared debug key
+macaron key create debug
+```
+
+### macaron key import
+
+Import a signing key from a keystore.
+
+Copies a Java keystore (.jks, .keystore) or PKCS12 file (.p12, .pfx) as it is. The original stays. The password is asked for. Scripts provide it in MACARON_KEYSTORE_PASSWORD, and that of the key in MACARON_KEY_PASSWORD if it differs.
+
+```text
+macaron key import <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | The keystore. |
+| `--name <name>` | Name of the key. |
+| `--alias <alias>` | Alias of the key in the keystore. Needed when there are several. |
+| `--purpose <app-signing\|upload>` | app-signing if users install what it signs, upload if Google Play signs your app itself. |
+| `--remember` | Keep the password in the credential store of the operating system. |
+
+Supports `--dry-run`. Errors: `FILE_NOT_FOUND`, `KEYSTORE_INVALID`, `KEY_NOT_FOUND`, `KEY_AMBIGUOUS`, `KEY_EXISTS`, `PASSWORD_REQUIRED`, `PASSWORD_WRONG`, `CREDENTIAL_STORE_UNAVAILABLE`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Import the key you sign releases with
+macaron key import my-release-key.jks --name release --purpose app-signing
+```
+
+### macaron key export
+
+Write the public certificate of a key to a file.
+
+Google Play asks for this PEM file when you register or replace an upload key. The private key stays where it is. To copy that as well, use "macaron key backup".
+
+```text
+macaron key export <name> <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+| `<file>` | File to write. It must not exist yet. |
+
+Supports `--dry-run`. Errors: `KEY_NOT_FOUND`, `FILE_EXISTS`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Get the file Google Play asks for
+macaron key export upload upload_certificate.pem
+```
+
+### macaron key backup
+
+Copy the keystore of a key, private key included.
+
+The copy is protected by the password of the keystore, and is of no use without it. Keep both somewhere safe, but not together. "macaron key import" restores it.
+
+```text
+macaron key backup <name> <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+| `<file>` | File to write. It must not exist yet. |
+
+Supports `--dry-run`. Errors: `KEY_NOT_FOUND`, `FILE_EXISTS`.
+
+```bash
+# Copy a key to a drive
+macaron key backup release /media/usb/release.p12
+```
+
+### macaron key remember
+
+Keep the password of a key in the credential store.
+
+Uses the macOS Keychain, the Windows Credential Manager, or the keyring on Linux. Without one, nothing is stored. The password is asked for. Scripts provide it in MACARON_KEYSTORE_PASSWORD, and that of the key in MACARON_KEY_PASSWORD if it differs.
+
+```text
+macaron key remember <name> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+
+Supports `--dry-run`. Errors: `KEY_NOT_FOUND`, `PASSWORD_REQUIRED`, `PASSWORD_WRONG`, `CREDENTIAL_STORE_UNAVAILABLE`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`.
+
+```bash
+# Sign without typing the password
+macaron key remember release
+```
+
+### macaron key forget
+
+Remove the password of a key from the credential store.
+
+```text
+macaron key forget <name> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+
+Supports `--dry-run`. Errors: `KEY_NOT_FOUND`, `CREDENTIAL_STORE_UNAVAILABLE`.
+
+```bash
+# Ask for the password again from now on
+macaron key forget release
+```
+
+### macaron key delete
+
+Delete a signing key for good.
+
+```text
+macaron key delete <name> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<name>` | Name of the key. |
+
+Asks for confirmation. Pass `--yes` to skip it. Supports `--dry-run`. Errors: `KEY_NOT_FOUND`, `CONFIRMATION_REQUIRED`.
+
+```bash
+# Delete a key, after confirming
+macaron key delete old-key
 ```
 
 ## device
@@ -1910,7 +2200,7 @@ macaron config get <key> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key or aliases.<name>. |
 
 Errors: `CONFIG_INVALID`.
 
@@ -1929,7 +2219,7 @@ macaron config set <key> <value> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key or aliases.<name>. |
 | `<value>` | New value. |
 | `--project` | Write to the project file, macaron.config.json, instead of the user file. |
 
@@ -1953,7 +2243,7 @@ macaron config unset <key> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key or aliases.<name>. |
 | `--project` | Write to the project file, macaron.config.json, instead of the user file. |
 
 Supports `--dry-run`. Errors: `CONFIG_INVALID`.

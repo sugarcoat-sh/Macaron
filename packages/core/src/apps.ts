@@ -118,7 +118,8 @@ const INSTALL_ADVICE: Record<string, string> = {
   INSTALL_FAILED_OLDER_SDK: 'The device runs an Android version older than the minSdkVersion of the app.',
   INSTALL_FAILED_MISSING_SPLIT:
     'The app is split into several APKs. Pass all of them, or the directory they are in.',
-  INSTALL_PARSE_FAILED_NO_CERTIFICATES: 'The APK is not signed.',
+  INSTALL_PARSE_FAILED_NO_CERTIFICATES:
+    'The APK is not signed. For testing, sign it with: macaron sign <file> --key debug',
   INSTALL_FAILED_USER_RESTRICTED: 'Allow installation over USB in the developer options of the device.',
 };
 

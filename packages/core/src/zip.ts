@@ -19,6 +19,8 @@ interface Entry {
   compressedSize: number;
   mode: number;
   offset: number;
+  /** The entry as it is in the directory. */
+  record: Buffer;
 }
 
 function invalid(file: string, reason: string): MacaronError {
@@ -40,7 +42,10 @@ async function* readRange(archive: FileHandle, start: number, length: number): A
   }
 }
 
-async function readDirectory(archive: FileHandle, file: string): Promise<Entry[]> {
+async function readDirectory(
+  archive: FileHandle,
+  file: string,
+): Promise<{ entries: Entry[]; start: number }> {
   const { size } = await archive.stat();
   // The end record is 22 bytes, followed by a comment of up to 64 KB.
   const tail = await readAt(archive, Math.max(0, size - 65_557), Math.min(size, 65_557));
@@ -58,6 +63,8 @@ async function readDirectory(archive: FileHandle, file: string): Promise<Entry[]
       throw invalid(file, 'its directory is damaged');
     }
     const nameLength = directory.readUInt16LE(position + 28);
+    const recordLength =
+      46 + nameLength + directory.readUInt16LE(position + 30) + directory.readUInt16LE(position + 32);
     entries.push({
       name: directory.toString('utf8', position + 46, position + 46 + nameLength),
       method: directory.readUInt16LE(position + 10),
@@ -65,11 +72,11 @@ async function readDirectory(archive: FileHandle, file: string): Promise<Entry[]
       compressedSize: directory.readUInt32LE(position + 20),
       mode: directory.readUInt32LE(position + 38) >>> 16,
       offset: directory.readUInt32LE(position + 42),
+      record: directory.subarray(position, position + recordLength),
     });
-    position +=
-      46 + nameLength + directory.readUInt16LE(position + 30) + directory.readUInt16LE(position + 32);
+    position += recordLength;
   }
-  return entries;
+  return { entries, start };
 }
 
 /** Path of an entry inside `directory`. Archives must not be able to write anywhere else. */
@@ -94,7 +101,7 @@ export async function extractZip(
 ): Promise<void> {
   const archive = await open(file);
   try {
-    const entries = await readDirectory(archive, file);
+    const { entries } = await readDirectory(archive, file);
     const links: { target: string; path: string }[] = [];
     for (const [index, entry] of entries.entries()) {
       const path = targetOf(directory, entry.name, file);
@@ -133,6 +140,46 @@ export async function extractZip(
     }
     // Last, so that no entry can be written through a link.
     for (const { target, path } of links) await symlink(target, path);
+  } finally {
+    await archive.close();
+  }
+}
+
+/** Copies a ZIP archive without some of its entries. The others are copied as they are, still compressed. */
+export async function copyZipWithout(
+  file: string,
+  target: string,
+  omit: (name: string) => boolean,
+  options: { signal?: AbortSignal } = {},
+): Promise<void> {
+  const archive = await open(file);
+  try {
+    const { entries, start } = await readDirectory(archive, file);
+    const kept: Buffer[] = [];
+    const parts = async function* () {
+      let position = 0;
+      const ordered = entries.toSorted((a, b) => a.offset - b.offset);
+      for (const [index, entry] of ordered.entries()) {
+        if (omit(entry.name)) continue;
+        // Sizes can follow the contents, so an entry is everything up to the next one.
+        const length = (ordered[index + 1]?.offset ?? start) - entry.offset;
+        const record = Buffer.from(entry.record);
+        record.writeUInt32LE(position, 42);
+        kept.push(record);
+        yield* readRange(archive, entry.offset, length);
+        position += length;
+      }
+      const directory = Buffer.concat(kept);
+      const end = Buffer.alloc(22);
+      end.writeUInt32LE(END_OF_DIRECTORY, 0);
+      end.writeUInt16LE(kept.length, 8);
+      end.writeUInt16LE(kept.length, 10);
+      end.writeUInt32LE(directory.length, 12);
+      end.writeUInt32LE(position, 16);
+      yield directory;
+      yield end;
+    };
+    await pipeline(parts, createWriteStream(target), { signal: options.signal });
   } finally {
     await archive.close();
   }

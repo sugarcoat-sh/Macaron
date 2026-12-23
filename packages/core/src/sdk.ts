@@ -22,6 +22,8 @@ export const SDK_TOOLS = [
   'avdmanager',
   'android',
   'aapt2',
+  'zipalign',
+  'apksigner',
 ] as const;
 export type SdkTool = (typeof SDK_TOOLS)[number];
 
@@ -34,6 +36,8 @@ const TOOL_PACKAGE: Record<SdkTool, string> = {
   avdmanager: 'cmdline-tools;latest',
   android: 'cmdline-tools;latest',
   aapt2: 'build-tools;36.0.0',
+  zipalign: 'build-tools;36.0.0',
+  apksigner: 'build-tools;36.0.0',
 };
 
 const REPOSITORY = 'https://dl.google.com/android/repository/';
@@ -248,9 +252,9 @@ export class AndroidSdk {
       if (tool === 'adb' || tool === 'fastboot')
         candidates.push(join(sdk.path, 'platform-tools', executable));
       else if (tool === 'emulator') candidates.push(join(sdk.path, 'emulator', executable));
-      else if (tool === 'aapt2') {
+      else if (tool === 'aapt2' || tool === 'zipalign' || tool === 'apksigner') {
         for (const version of await newestFirst(join(sdk.path, 'build-tools'))) {
-          candidates.push(join(sdk.path, 'build-tools', version, executable));
+          candidates.push(join(sdk.path, 'build-tools', version, tool === 'apksigner' ? script : executable));
         }
       } else {
         const file = tool === 'android' ? executable : script;

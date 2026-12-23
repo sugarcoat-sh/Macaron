@@ -5,7 +5,7 @@ packages/cli   @sugarcoat.sh/macaron        definitions of commands, prompts, ou
       │                                     (later: MCP server and desktop app, next to it)
 packages/core  @sugarcoat.sh/macaron-core   everything Macaron knows about Android
       │
-adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool
+adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, jarsigner, keytool
 ```
 
 **Core** knows nothing about terminals, arguments or prompts. `Macaron` wires it together:
@@ -17,6 +17,7 @@ adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool
 - `readiness.ts` decides when Android is usable, for emulators and devices alike.
 - `emulators.ts` manages virtual devices and the life of the emulator process.
 - `project.ts` finds projects, `gradle.ts` builds and tests them, and `gradle-output.ts` makes sense of what Gradle prints.
+- `keys.ts` keeps signing keys, `credentials.ts` their passwords, and `signing.ts` signs and verifies.
 - `run.ts` and `setup.ts` combine the others into one step.
 - `download.ts`, `zip.ts` and `lock.ts` fetch, verify and unpack things, one process at a time.
 - `models.ts` holds the data models as Zod schemas.
@@ -54,7 +55,22 @@ Adoptium SHA-256 for JDKs. bundletool is pinned to one version whose SHA-256 is 
 downloaded and verified by Google's own tool.
 
 **bundletool needs a debug key that exists.** Installing an `.aab` means signing the APKs made from it. Macaron uses the debug key
-that Android builds create, and fails if there is none. Creating keys belongs to the signing phase.
+that Android builds create, and if there
+is none, fails with the command that creates it.
+
+**Passwords stay out of sight.** `keytool` and `jarsigner` read them from variables that exist only in the child process, and
+`apksigner` from standard input. The credential stores get them through standard input as well. None ever is an argument, which
+every program on the computer could read. macOS and Windows are reached through `security` and PowerShell rather than a
+native module, which would complicate installing and the standalone build.
+
+**`key export` is not a backup.** It writes the public certificate, which is what Google Play means by exporting an upload key. Copying
+the private key is a separate command, `key backup`, so that nobody does it by accident.
+
+**The exit code of `jarsigner -verify` is not trusted.** It is 0 for a bundle without a signature, and for one that had files added
+after signing. Macaron reads the output instead. Likewise, signing a signed bundle again would add a second signature, so
+`--replace-signature` removes the first.
+
+**Alignment is always for 16 KB pages.** Newer devices need it and older ones do not mind. It takes build tools 35 or newer.
 
 **An emulator is identified by asking it.** Macaron picks a free port, then checks that the emulator answering there reports the
 expected name. Names map to ADB serials through the emulator console, which works before Android has booted.

@@ -19,6 +19,7 @@
     "test:unit": "vitest run --project unit",
     "test:integration": "npm run build && vitest run --project integration",
     "test:e2e": "npm run build && node scripts/e2e.ts",
+    "test:signing": "npm run build && node scripts/e2e-signing.ts",
     "docs": "npm run build && node scripts/generate-docs.ts",
     "check": "npm run lint && npm run typecheck && vitest run",
     "standalone": "npm run build && node scripts/build-standalone.ts",

@@ -82,6 +82,17 @@
       },
       "additionalProperties": {}
     },
+    "signing": {
+      "type": "object",
+      "properties": {
+        "key": {
+          "description": "Name of the key to sign with. Never a password, nor the key itself.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {}
+    },
     "aliases": {
       "description": "Device aliases. Values are ADB serials, or avd:<name> for emulators.",
       "type": "object",

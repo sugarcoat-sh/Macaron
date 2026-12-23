@@ -43,6 +43,15 @@ export const configSchema = z.looseObject({
       variant: z.string().min(1).optional().describe('Variant built when none is named, such as freeDebug.'),
     })
     .optional(),
+  signing: z
+    .looseObject({
+      key: z
+        .string()
+        .min(1)
+        .optional()
+        .describe('Name of the key to sign with. Never a password, nor the key itself.'),
+    })
+    .optional(),
   aliases: z
     .record(z.string().regex(ALIAS_PATTERN), z.string().min(1))
     .optional()
@@ -60,6 +69,7 @@ export const CONFIG_KEYS = [
   'project.directory',
   'project.module',
   'build.variant',
+  'signing.key',
 ] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
@@ -83,6 +93,7 @@ const ENVIRONMENT: Record<ConfigKey, readonly string[]> = {
   'project.directory': [],
   'project.module': [],
   'build.variant': [],
+  'signing.key': ['MACARON_KEY'],
 };
 
 const PATH_KEYS: ReadonlySet<string> = new Set(['sdk.path', 'java.home', 'project.directory']);

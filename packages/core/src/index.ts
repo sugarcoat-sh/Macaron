@@ -26,6 +26,17 @@ export type {
   VariantSelection,
 } from './gradle.ts';
 export { DEFAULT_JAVA, type Java } from './java.ts';
+export {
+  type CreateKeyOptions,
+  DEBUG_KEY,
+  type ImportKeyOptions,
+  type KeyOwner,
+  type KeyPasswords,
+  type Keys,
+  type PasswordOptions,
+  type PasswordRequest,
+  passwordProblem,
+} from './keys.ts';
 export type { LogOptions, LogStreamOptions } from './logs.ts';
 export { Macaron, type MacaronOptions } from './macaron.ts';
 export * from './models.ts';
@@ -40,4 +51,5 @@ export {
   type SdkTool,
 } from './sdk.ts';
 export { DEFAULT_API_LEVEL, type SetupOptions } from './setup.ts';
+export type { Signing, SignOptions, SignResult } from './signing.ts';
 export { parseDuration } from './util.ts';

@@ -1,0 +1,1 @@
+jarsigner: java.lang.SecurityException: SHA-256 digest error for BundleConfig.pb

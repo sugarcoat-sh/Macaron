@@ -99,7 +99,7 @@ export class Bundletool {
             'Installing an App Bundle needs a debug key, and there is none.',
             {
               suggestion:
-                'Building any app in debug mode creates one. Or install an .apks file, which is signed already.',
+                'Create one with "macaron key create debug". Building any app in debug mode does so too.',
               details: { keystore },
             },
           );

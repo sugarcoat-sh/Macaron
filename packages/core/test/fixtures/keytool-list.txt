@@ -1,0 +1,81 @@
+Keystore type: JKS
+Keystore provider: SUN
+
+Your keystore contains 3 entries
+
+Alias name: rel
+Creation date: Dec 23, 2026
+Entry type: PrivateKeyEntry
+Certificate chain length: 1
+Certificate[1]:
+-----BEGIN CERTIFICATE-----
+MIICuzCCAaOgAwIBAgIIdkNY+o3lXyUwDQYJKoZIhvcNAQELBQAwDDEKMAgGA1UE
+AxMBeDAeFw0yNjEyMjMwNTMwNTJaFw0yNzA0MDIwNTMwNTJaMAwxCjAIBgNVBAMT
+AXgwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC9Ico++NEt+AqAZ5fT
+GBwy7qdMA7IRUbx2gNzISPFLjdsTfT+NJokwQIz2S9MZNpuDD4pRXDqHBZ3ldEc2
+XZm6ei/H2LN9zflz7GEV7lryCU6iKIuzfcxAdzoMt5Fjt/f2xGaT5Z6t0gFHSCVz
+JSo42oLVlSY3heztfmYZ31pLLALFKzsHvnU7Lz96tsDnAfm8JS5lLeztRULMMxQw
+JA9wJ5O/KVqaci8dw8a0OoNYP18UvXNesrmQT2N7X3z93m1dWNde4iUcb8e6jkF5
+YAc3mVLNdklDw2rDdtvPSgb57bYe7EZqjQCKaCfouD3OkELbz0WzES6OIw6KFPsi
+fn2ZAgMBAAGjITAfMB0GA1UdDgQWBBRkGS8ps0sifL92k5f67mUW3NCw4zANBgkq
+hkiG9w0BAQsFAAOCAQEAU4BFnTGNdB0m63HdFj59zQjcXtfSBB9CmXupf/WChHsA
+JGrL3R6EAJrSeqmp6l+CiOkWiYmgu0lcQb4aWD+lCdfjPIjouY3JlvtWcxM88uSo
+nCJVY1TMUfTc9ItmE09YYSM7xQ677/VFv5XRefUdTue9WIXf3a+mZcEfK79vqqv5
+Vf7DHxdfu6m3NS6DBT+QL/z2lqVOoKlBNS5IME3eTs2AcOiTBdOdZz2q+XBE6RTt
+tNIrc53sCXi7yYVz32l7TVLB2sX+wW8JWuWEjNyzYyxvE7jF4zxjE1in7Y1TBSZv
+eMivFOkN1HCNRdlacg4biFSiMmlTH5taONXrejoYdg==
+-----END CERTIFICATE-----
+
+
+*******************************************
+*******************************************
+
+
+Alias name: second
+Creation date: Dec 23, 2026
+Entry type: PrivateKeyEntry
+Certificate chain length: 1
+Certificate[1]:
+-----BEGIN CERTIFICATE-----
+MIIBVzCB/aADAgECAghGI7nr+SalsjAKBggqhkjOPQQDAjAgMQ0wCwYDVQQKEwRB
+Y21lMQ8wDQYDVQQDEwZzZWNvbmQwHhcNMjYxMjIzMDU0NTE1WhcNMjcwNDAyMDU0
+NTE1WjAgMQ0wCwYDVQQKEwRBY21lMQ8wDQYDVQQDEwZzZWNvbmQwWTATBgcqhkjO
+PQIBBggqhkjOPQMBBwNCAASWXXSONsUKrPtnCVYhTiRgYIzB4bB6YS7nJbcctRI4
+QhiRWx8yuBBTm/D1Ee0eq8fkXsa+Y+yeB8M3vOq0tLeZoyEwHzAdBgNVHQ4EFgQU
+R3KMY9zlUksnW+NZGouEMMZyb40wCgYIKoZIzj0EAwIDSQAwRgIhAI8qA2ixcuGj
+GpxsoVyomP/B25U3fzPZWI1SNVmJvFFcAiEA2FN4IXOYjStcvPiUrTRRfaX8CJ8N
+npgK9i5iGyvex34=
+-----END CERTIFICATE-----
+
+
+*******************************************
+*******************************************
+
+
+Alias name: trusted
+Creation date: Dec 23, 2026
+Entry type: trustedCertEntry
+
+-----BEGIN CERTIFICATE-----
+MIICuzCCAaOgAwIBAgIIdkNY+o3lXyUwDQYJKoZIhvcNAQELBQAwDDEKMAgGA1UE
+AxMBeDAeFw0yNjEyMjMwNTMwNTJaFw0yNzA0MDIwNTMwNTJaMAwxCjAIBgNVBAMT
+AXgwggEiMA0GCSqGSIb3DQEBAQUAA4IBDwAwggEKAoIBAQC9Ico++NEt+AqAZ5fT
+GBwy7qdMA7IRUbx2gNzISPFLjdsTfT+NJokwQIz2S9MZNpuDD4pRXDqHBZ3ldEc2
+XZm6ei/H2LN9zflz7GEV7lryCU6iKIuzfcxAdzoMt5Fjt/f2xGaT5Z6t0gFHSCVz
+JSo42oLVlSY3heztfmYZ31pLLALFKzsHvnU7Lz96tsDnAfm8JS5lLeztRULMMxQw
+JA9wJ5O/KVqaci8dw8a0OoNYP18UvXNesrmQT2N7X3z93m1dWNde4iUcb8e6jkF5
+YAc3mVLNdklDw2rDdtvPSgb57bYe7EZqjQCKaCfouD3OkELbz0WzES6OIw6KFPsi
+fn2ZAgMBAAGjITAfMB0GA1UdDgQWBBRkGS8ps0sifL92k5f67mUW3NCw4zANBgkq
+hkiG9w0BAQsFAAOCAQEAU4BFnTGNdB0m63HdFj59zQjcXtfSBB9CmXupf/WChHsA
+JGrL3R6EAJrSeqmp6l+CiOkWiYmgu0lcQb4aWD+lCdfjPIjouY3JlvtWcxM88uSo
+nCJVY1TMUfTc9ItmE09YYSM7xQ677/VFv5XRefUdTue9WIXf3a+mZcEfK79vqqv5
+Vf7DHxdfu6m3NS6DBT+QL/z2lqVOoKlBNS5IME3eTs2AcOiTBdOdZz2q+XBE6RTt
+tNIrc53sCXi7yYVz32l7TVLB2sX+wW8JWuWEjNyzYyxvE7jF4zxjE1in7Y1TBSZv
+eMivFOkN1HCNRdlacg4biFSiMmlTH5taONXrejoYdg==
+-----END CERTIFICATE-----
+
+
+*******************************************
+*******************************************
+
+

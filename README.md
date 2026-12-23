@@ -14,13 +14,14 @@ macaron logs --app com.example.app --follow     # keeps going when the app resta
 macaron test --connected                        # instrumented tests, with failures you can read
 macaron network reverse 3000                    # the device reaches your development server
 macaron screenshot home.png
+macaron sign app-release-unsigned.apk --key release
 ```
 
 Leave out an argument and Macaron asks. Add `--json` and it never does.
 
-> **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots and input work today.
-> Signing, publishing, the MCP server and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also
-> lists [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
+> **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, input and signing work
+> today. Publishing, the MCP server and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also lists
+> [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
 
 ## Install
 
@@ -52,6 +53,18 @@ macaron build --release --format aab
 macaron build --variant freeDebug -- --offline  # everything after -- goes to Gradle
 macaron config init                             # remember the choices for the whole team
 ```
+
+## Signing
+
+```bash
+macaron key create upload --purpose upload      # or: macaron key import release.jks
+macaron build --release --format aab
+macaron sign app/build/outputs/bundle/release/app-release.aab --key upload
+```
+
+Macaron keeps app signing, upload and debug keys apart, never overwrites a key or a signature unasked, and verifies what it signed.
+Passwords come from a prompt, the environment, or the credential store of your operating system, and are never written to a file.
+[docs/signing.md](docs/signing.md) explains which key you need, backups, and signing in CI.
 
 ## For scripts and coding agents
 
@@ -97,6 +110,7 @@ See [docs/api.md](docs/api.md).
 - [Command reference](docs/cli.md)
 - [API](docs/api.md)
 - [Configuration](docs/configuration.md)
+- [Signing](docs/signing.md)
 - [Architecture and decisions](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)

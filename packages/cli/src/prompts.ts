@@ -47,7 +47,8 @@ export class Prompts {
     return this.#answer(text({ message, placeholder, validate, ...this.#common }));
   }
 
-  async secret(message: string): Promise<string> {
-    return this.#answer(password({ message, ...this.#common }));
+  async secret(message: string, check?: (value: string) => string | undefined): Promise<string> {
+    const validate = check && ((value: string | undefined) => check(value ?? ''));
+    return (await this.#answer(password({ message, validate, ...this.#common }))) ?? '';
   }
 }

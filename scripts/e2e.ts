@@ -9,51 +9,17 @@
  * e2e/gradle-app, for which Gradle downloads itself and its plugins the first time.
  */
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, join } from 'node:path';
 import { buildFixtureApp } from './build-fixture-app.ts';
+import { copyGradleApp, macaron, type Output, ok } from './cli.ts';
+import { buildAndSign, useTemporaryKeys } from './e2e-signing.ts';
 
-const bin = resolve(import.meta.dirname, '../packages/cli/dist/bin.js');
 const app = 'sh.sugarcoat.macaron.fixture';
 const [emulator, ...startOptions] = process.argv.slice(2);
 if (emulator === undefined) throw new Error('Usage: node scripts/e2e.ts <emulator> [start options]');
-
-// biome-ignore lint/suspicious/noExplicitAny: assertions below check the parts of the output they use.
-type Output = any;
-
-function macaron(...args: string[]): Promise<Output> {
-  const started = performance.now();
-  return new Promise((done, reject) => {
-    execFile(
-      process.execPath,
-      [bin, '--json', '--non-interactive', ...args],
-      { maxBuffer: 1 << 28 },
-      (error, stdout, stderr) => {
-        const seconds = ((performance.now() - started) / 1000).toFixed(1);
-        console.log(
-          `${(error ? 'error' : 'ok').padEnd(5)}${seconds.padStart(6)}s  macaron ${args.join(' ')}`,
-        );
-        try {
-          const output = JSON.parse(stdout);
-          // An exit code of 0 and "success" must always agree.
-          assert.equal(output.success, error === null);
-          done(output);
-        } catch {
-          reject(new Error(`macaron ${args.join(' ')}: ${stdout}${stderr}`));
-        }
-      },
-    );
-  });
-}
-
-async function ok(...args: string[]): Promise<Output> {
-  const output = await macaron(...args);
-  assert.equal(output.success, true, JSON.stringify(output.error));
-  return output;
-}
 
 /** Input and logs take a moment to arrive, a slow emulator more so. */
 async function eventually(check: () => Promise<boolean>, what: string): Promise<void> {
@@ -65,6 +31,7 @@ async function eventually(check: () => Promise<boolean>, what: string): Promise<
 }
 
 const work = mkdtempSync(join(tmpdir(), 'macaron-e2e-'));
+useTemporaryKeys(work);
 let startedHere = false;
 try {
   const apk = buildFixtureApp(join(work, 'fixture.apk'));
@@ -81,6 +48,9 @@ try {
   assert.equal(device.avd, emulator);
   const target = ['--device', device.id];
 
+  // On a slow emulator, dialogs about programs that do not respond would cover the app.
+  await ok('device', 'shell', ...target, '--', 'settings put global hide_error_dialogs 1');
+  await ok('device', 'shell', ...target, '--', 'am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS');
   // An interrupted run leaves a copy behind that is signed with another key.
   if ((await ok('app', 'list', ...target)).apps.some((entry: Output) => entry.package === app)) {
     await ok('app', 'uninstall', app, '--yes', ...target);
@@ -190,11 +160,7 @@ try {
   }
 
   // A real Gradle project, in a copy so that several of these can run at once.
-  const project = join(work, 'gradle-app');
-  cpSync(resolve(import.meta.dirname, '../e2e/gradle-app'), project, {
-    recursive: true,
-    filter: (path) => !/^(?:build|\.gradle)$/.test(basename(path)),
-  });
+  const project = copyGradleApp(work);
   const variant = ['--project', project, '--variant', 'freeDebug'];
   assert.equal((await macaron('build', '--project', project)).error.code, 'VARIANT_AMBIGUOUS');
   const ran = await ok('run', ...variant, ...target);
@@ -203,8 +169,15 @@ try {
   assert.equal((await ok('test', ...variant)).tests.failed, 0);
   const connected = await ok('test', '--connected', ...variant, ...target);
   assert.deepEqual([connected.tests.passed, connected.tests.device], [1, device.id]);
-  await ok('clean', '--project', project);
   await macaron('app', 'uninstall', ran.launch.package, '--yes', ...target);
+
+  // Release builds are not signed by Gradle, and Android refuses them until they are.
+  const files = await buildAndSign(project, work);
+  assert.equal((await macaron('app', 'install', files.unsigned, ...target)).success, false);
+  const release = (await ok('app', 'install', files.apk, ...target)).app;
+  assert.ok((await ok('app', 'launch', release.package, ...target)).launch.pid > 0);
+  await ok('app', 'uninstall', release.package, '--yes', ...target);
+  await ok('clean', '--project', project);
 
   // Copies of an emulator are independent of it.
   const copy = `${emulator}-e2e-${process.pid}`;

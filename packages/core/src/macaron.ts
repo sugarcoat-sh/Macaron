@@ -1,6 +1,7 @@
 import { Adb } from './adb.ts';
 import { Bundletool } from './bundletool.ts';
 import { Config, type ConfigOverrides } from './config.ts';
+import { Credentials } from './credentials.ts';
 import type { DeviceContext } from './device.ts';
 import { Devices } from './devices.ts';
 import { diagnose } from './doctor.ts';
@@ -9,12 +10,14 @@ import { Emulators } from './emulators.ts';
 import { Project } from './gradle.ts';
 import { currentHost, type Host } from './host.ts';
 import { Java } from './java.ts';
+import { Keys } from './keys.ts';
 import type { DoctorReport, SetupStep } from './models.ts';
 import { NodeProcessRunner, type ProcessRunner } from './process.ts';
 import { findProject } from './project.ts';
 import { type RunOptions, type RunOutcome, runProject } from './run.ts';
 import { AndroidSdk } from './sdk.ts';
 import { planSetup, type SetupDependencies, type SetupOptions, setup } from './setup.ts';
+import { Signing } from './signing.ts';
 
 export interface MacaronOptions {
   /** Android SDK directory. Takes precedence over the environment and configuration files. */
@@ -40,6 +43,8 @@ export class Macaron {
   readonly sdk: AndroidSdk;
   readonly devices: Devices;
   readonly emulators: Emulators;
+  readonly keys: Keys;
+  readonly signing: Signing;
   readonly #host: Host;
   readonly #runner: ProcessRunner;
 
@@ -66,6 +71,8 @@ export class Macaron {
     };
     this.devices = new Devices(context, this.config);
     this.emulators = new Emulators(host, this.config, this.sdk, adb, this.devices, runner);
+    this.keys = new Keys(host, this.config, this.java, runner, new Credentials(host, runner));
+    this.signing = new Signing(host, this.java, this.sdk, runner, this.keys);
   }
 
   /**

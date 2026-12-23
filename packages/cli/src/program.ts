@@ -272,7 +272,7 @@ function register(
     options: Record<string, unknown>,
   ) => Promise<void>,
   heading?: string,
-): void {
+): Commander {
   const target = parent.command(name).summary(command.summary);
   target.description(command.description ? `${command.summary}\n\n${command.description}` : command.summary);
   if (heading) target.helpGroup(heading);
@@ -310,6 +310,7 @@ function register(
     }
     await onRun(command, input, options);
   });
+  return target;
 }
 
 /** Builds the Commander program. `onRun` receives the command that was chosen. */
@@ -359,7 +360,12 @@ export function createProgram(
   for (const command of COMMANDS) {
     const parents = command.path.slice(0, -1);
     const heading = parents.length === 0 ? 'Commands:' : undefined;
-    register(groupFor(parents), command.path.at(-1) ?? '', command, onRun, heading);
+    const target = register(groupFor(parents), command.path.at(-1) ?? '', command, onRun, heading);
+    // Some commands are groups as well: "sign app.apk" and "sign verify app.apk".
+    if (
+      COMMANDS.some((entry) => entry !== command && command.path.every((part, at) => entry.path[at] === part))
+    )
+      groups.set(command.path.join(' '), target.enablePositionalOptions());
   }
   for (const command of COMMANDS) {
     for (const alias of command.aliases ?? []) register(program, alias, command, onRun, ALIASES_HEADING);

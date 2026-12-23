@@ -19,6 +19,8 @@ const macaron = new Macaron({
 | `macaron.emulators` | `list`, `get`, `profiles`, `systemImages`, `create`, `configure`, `clone`, `reset`, `start`, `stop`, `restart`, `delete`, `snapshots`, `saveSnapshot`, `loadSnapshot`, `deleteSnapshot` |
 | `macaron.sdk` | `path`, `info`, `packages`, `available`, `updates`, `install`, `update`, `uninstall`, `findTool` |
 | `macaron.java` | `list`, `current`, `inspect`, `install` |
+| `macaron.keys` | `list`, `get`, `create`, `createDebug`, `import`, `exportCertificate`, `backup`, `delete`, `remember`, `forget`, `unlock` |
+| `macaron.signing` | `sign`, `info`, `verify` |
 | `macaron.config` | `get`, `inspect`, `set` |
 | `macaron.project()` | Finds a project, with `info`, `build`, `test` and `clean` |
 | `macaron.run()` | Builds an app, installs and launches it |
@@ -73,6 +75,20 @@ const { device: used, launch } = await macaron.run({ project, emulator: 'pixel-9
 
 A failed build throws `BUILD_FAILED`, whose `details` hold the `problems` with file and line, and the path of the complete log.
 `TESTS_FAILED` holds each failed test with its stack trace.
+
+## Signing
+
+```ts
+await macaron.keys.create('release', {
+  purpose: 'app-signing',
+  owner: { commonName: 'Ada Lovelace' },
+  askPasswords: async ({ what }) => ({ keystore: await askSomehow(what) }),
+});
+const { signature } = await macaron.signing.sign('app-release-unsigned.apk', { key: 'release' });
+```
+
+Passwords come from `passwords`, the environment, the credential store, or `askPasswords`, in that order. See
+[Signing](signing.md).
 
 ## Setup
 

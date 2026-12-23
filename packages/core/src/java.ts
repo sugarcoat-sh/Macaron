@@ -233,6 +233,21 @@ export class Java {
     });
   }
 
+  /** Path of a program of the Java in use. */
+  async tool(name: 'java' | 'keytool' | 'jarsigner'): Promise<string> {
+    const { home } = await this.current();
+    const path = join(home, 'bin', this.#host.platform === 'win32' ? `${name}.exe` : name);
+    if (await isFile(path)) return path;
+    throw new MacaronError(
+      'TOOL_NOT_FOUND',
+      `The Java at ${home} has no ${name}. It is not a complete JDK.`,
+      {
+        suggestion: 'Install one with "macaron java install --use".',
+        details: { tool: name, home },
+      },
+    );
+  }
+
   /** Reads one Java home, or returns undefined if there is no Java there. */
   async inspect(home: string, source = 'path'): Promise<JavaInstallation | undefined> {
     const executable = this.#host.platform === 'win32' ? 'java.exe' : 'java';

@@ -8,3 +8,6 @@ and `dump-package.txt` are unedited. `logcat.txt` is an excerpt with two long ke
 put in on purpose. `sdkmanager-list.txt` is an excerpt from command-line tools 19.0, `android-sdk-list.txt` one from
 24.0. `repository-cmdline-tools.xml` is an excerpt of Google's `repository2-3.xml`, and `adoptium.json` an answer of
 api.adoptium.net.
+
+`apksigner-*.txt` (build tools 36.0.0), `jarsigner-*.txt` and `keytool-list.txt` (OpenJDK 17) describe files signed with
+throwaway keys. In the `tampered` ones a file was changed after signing, and in `jarsigner-added.txt` one was added.

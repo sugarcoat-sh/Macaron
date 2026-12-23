@@ -349,3 +349,45 @@ export const progressEventSchema = z.object({
   percent: z.number().nullable(),
 });
 export type ProgressEvent = z.infer<typeof progressEventSchema>;
+
+/** `app-signing` identifies an app to Android. `upload` only proves to Google Play who uploads it. */
+export const keyPurposeSchema = z.enum(['app-signing', 'upload', 'debug']);
+export type KeyPurpose = z.infer<typeof keyPurposeSchema>;
+
+export const certificateSchema = z.object({
+  subject: z.string(),
+  issuer: z.string(),
+  serialNumber: z.string(),
+  algorithm: z.string().describe('Such as "RSA 4096" or "EC prime256v1".'),
+  validFrom: z.string(),
+  validUntil: z.string(),
+  expired: z.boolean(),
+  sha1: z.string().describe('Fingerprint, as Google Play and Firebase show it.'),
+  sha256: z.string(),
+});
+export type Certificate = z.infer<typeof certificateSchema>;
+
+export const signingKeySchema = z.object({
+  name: z.string(),
+  purpose: keyPurposeSchema,
+  file: z.string().describe('The keystore, which holds the private key.'),
+  format: z.enum(['pkcs12', 'jks']),
+  alias: z.string().describe('Name of the key within the keystore.'),
+  certificate: certificateSchema,
+});
+export type SigningKey = z.infer<typeof signingKeySchema>;
+
+export const signatureReportSchema = z.object({
+  file: z.string(),
+  format: z.enum(['apk', 'aab']),
+  signed: z.boolean(),
+  valid: z.boolean().describe('Signed, and unchanged since.'),
+  schemes: z
+    .array(z.string())
+    .describe('Signature schemes in use: v1 is JAR signing, v2 and later are APK only.'),
+  certificates: z.array(certificateSchema),
+  key: z.string().nullable().describe('Name of the key it was signed with, if Macaron manages it.'),
+  aligned: z.boolean().nullable().describe('Whether an APK is aligned, for 16 KB memory pages too.'),
+  problems: z.array(z.string()),
+});
+export type SignatureReport = z.infer<typeof signatureReportSchema>;

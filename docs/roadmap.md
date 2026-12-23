@@ -5,14 +5,12 @@
 | 1. CLI foundation | Done |
 | 2. Devices and emulators | Done |
 | 3. Development workflows | Done, except scrcpy |
-| 4. Signing | Not started |
+| 4. Signing | Done |
 | 5. Agent integration | Started: command schemas |
 | 6. Desktop application | Not started |
-| 7. Distribution | Started: standalone builds, CI (not run yet) |
+| 7. Distribution | Started: standalone builds, CI |
 
 ## Next
-
-**Phase 4.** Keys, OS credential storage, APK and AAB signing and verification.
 
 **Phase 5.** UI hierarchy inspection and the MCP server. Commands already carry the schemas and the destructive flag it needs.
 
@@ -27,7 +25,7 @@
 With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator 37.3.10 and command-line tools 24.0:
 
 - The complete workflow in `scripts/e2e.ts` on emulators running Android 11 (API 30) and Android 15 (API 35): apps, logs, input,
-  files, ports, building and running a Gradle project, unit and instrumented tests.
+  files, ports, building and running a Gradle project, unit and instrumented tests, and signing and installing a release.
 - `setup` on an empty home directory, including an interrupted download that was resumed.
 - `java install` with Temurin 21. `sdk search`, `install`, `update` and `uninstall`, with the Android CLI and with the
   `sdkmanager` of command-line tools 19.0.
@@ -39,6 +37,7 @@ With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator
 - Installing `.aab` and `.apks` files with bundletool 1.18.3.
 - Following logs across an app restart, and watching devices.
 - The prompts, through a pseudo-terminal.
+- Signing keys in JKS and PKCS12 keystores, with passwords in GNOME Keyring, and without any credential store.
 
 Only against simulated tools (`packages/cli/test/integration`):
 

@@ -8,6 +8,7 @@ import * as file from './files.ts';
 import * as meta from './meta.ts';
 import * as network from './network.ts';
 import * as project from './project.ts';
+import * as signing from './signing.ts';
 
 export const GROUPS: Record<string, string> = {
   project: 'Inspect Android projects.',
@@ -17,6 +18,7 @@ export const GROUPS: Record<string, string> = {
   app: 'Install, launch and manage apps.',
   screen: 'Capture the screen.',
   input: 'Send taps, swipes, text and keys.',
+  key: 'Manage the keys that apps are signed with.',
   file: 'Copy, list and manage files on a device.',
   network: 'Connect ports of this computer and a device.',
   sdk: 'Inspect the Android SDK and manage its packages.',
@@ -33,6 +35,18 @@ export const COMMANDS: readonly AnyCommand[] = [
   project.test,
   project.clean,
   project.projectInfo,
+  signing.sign,
+  signing.signInfo,
+  signing.signVerify,
+  signing.keyList,
+  signing.keyInfo,
+  signing.keyCreate,
+  signing.keyImport,
+  signing.keyExport,
+  signing.keyBackup,
+  signing.keyRemember,
+  signing.keyForget,
+  signing.keyDelete,
   device.deviceList,
   device.deviceInfo,
   device.deviceUse,
