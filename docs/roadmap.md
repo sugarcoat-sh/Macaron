@@ -8,7 +8,7 @@
 | 4. Signing | Done |
 | 5. Agent integration | Done |
 | 6. Desktop application | Done |
-| 7. Distribution | Ready for a first release. Signing it needs certificates, see [Releasing](releasing.md) |
+| 7. Distribution | Ready for a first release, see [Releasing](releasing.md) |
 
 ## Next
 
@@ -43,8 +43,9 @@ On macOS and Windows, by CI on every push:
 - Unit tests, `java install` and `setup` against simulated servers, and the standalone build.
 - Building a Gradle project, and creating keys, signing and verifying with the real tools.
 - Storing passwords in the macOS Keychain and the Windows Credential Manager.
-- Signing with a Developer ID and notarisation, by the release workflow on Apple silicon and Intel.
 - On macOS also every command against simulated tools, and tab completion in zsh and bash.
+
+By the release workflow: signing with a Developer ID and notarisation, on Apple silicon and Intel.
 
 On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
 commands, saving, listing, loading and deleting snapshots, finding and tapping elements, recording the screen,
