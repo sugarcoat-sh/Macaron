@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -70,7 +71,7 @@ export const phone = (overrides: Partial<FakeDevice> = {}): FakeDevice => ({
 
 /** A private home directory and SDK, whose tools are all played by fake-tools.mjs. */
 export class FakeSdk {
-  readonly home = mkdtempSync(join(tmpdir(), 'macaron-cli-'));
+  readonly home = realpathSync(mkdtempSync(join(tmpdir(), 'macaron-cli-')));
   readonly sdk = join(this.home, 'sdk');
   readonly env: NodeJS.ProcessEnv;
   /** Where commands run. */

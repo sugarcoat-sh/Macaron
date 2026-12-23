@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { crc32, deflateRawSync } from 'node:zlib';
@@ -10,9 +10,9 @@ export function fixture(name: string): string {
   return readFileSync(join(import.meta.dirname, 'fixtures', name), 'utf8');
 }
 
-/** Creates a directory that is removed when the test ends. */
+/** Creates a directory that is removed when the test ends. On macOS, the usual path leads through a link. */
 export function temporaryDirectory(files: Record<string, string> = {}): string {
-  const directory = mkdtempSync(join(tmpdir(), 'macaron-test-'));
+  const directory = realpathSync(mkdtempSync(join(tmpdir(), 'macaron-test-')));
   onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(directory, name)), { recursive: true });
