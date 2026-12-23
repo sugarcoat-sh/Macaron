@@ -664,13 +664,10 @@ export class Emulators {
       ),
     );
     // Another emulator can claim the port between our check and its use. Move on to the next one if so.
-    for (let attempt = 0; ; attempt++) {
+    for (;;) {
       const port = await this.#freePort(taken);
       const started = await this.#launch(emulator, port, options);
       if (started !== 'port-taken') return started;
-      if (attempt === 4) {
-        throw new MacaronError('EMULATOR_START_FAILED', `Could not find a free port for ${emulator.name}.`);
-      }
       taken.add(port);
     }
   }

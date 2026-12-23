@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+# Captured output of real tools, byte for byte.
+packages/core/test/fixtures/** -text

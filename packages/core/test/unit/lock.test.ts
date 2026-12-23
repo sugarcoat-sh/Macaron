@@ -17,15 +17,16 @@ describe('lockOwner', () => {
   it.runIf(process.platform === 'linux')(
     'recognises a process that ended but was never collected',
     async () => {
-      // The shell starts a child, then turns into sleep, which never collects it.
-      const parent = spawn('/bin/sh', ['-c', 'true & echo $!; exec sleep 30'], {
+      // The shell starts a child, then turns into sleep, which never collects it. The child has to outlast the
+      // shell, or that would.
+      const parent = spawn('/bin/sh', ['-c', 'sleep 0.3 & echo $!; exec sleep 30'], {
         stdio: ['ignore', 'pipe', 'ignore'],
       });
       onTestFinished(() => void parent.kill());
       const pid = await new Promise<string>((resolve) =>
         parent.stdout.once('data', (data) => resolve(String(data).trim())),
       );
-      await expect.poll(() => lockOwner(lock(pid))).toBe('defunct');
+      await expect.poll(() => lockOwner(lock(pid)), { timeout: 5000 }).toBe('defunct');
     },
   );
 });

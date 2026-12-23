@@ -271,7 +271,7 @@ suite('emulators', () => {
   });
 
   it('starts, waits for Android rather than ADB, reuses and stops', async () => {
-    const sdk = new FakeSdk({ emulator: { adbAfter: 300, bootAfter: 1500, servicesAfter: 2500 } });
+    const sdk = new FakeSdk({ emulator: { adbAfter: 300, bootAfter: 1500, servicesAfter: 5000 } });
     await create(sdk, 'pixel');
     const started = performance.now();
     const { json, stderr } = await sdk.run([
@@ -283,11 +283,12 @@ suite('emulators', () => {
       '--json',
       '--verbose',
     ]);
-    expect(performance.now() - started).toBeGreaterThan(2400);
+    const elapsed = performance.now() - started;
     expect(json).toMatchObject({
       success: true,
       device: { name: 'pixel', apiLevel: 36, status: 'ready', kind: 'emulator' },
     });
+    expect(elapsed).toBeGreaterThan(4900);
     const stages = stderr
       .trim()
       .split('\n')
@@ -305,10 +306,12 @@ suite('emulators', () => {
       '-no-boot-anim',
     ]);
 
+    // More than one if another program took the port in the meantime.
+    const launches = sdk.calls('emulator').length;
     expect((await sdk.run(['emulator', 'start', 'pixel', '--wait', '--json'])).json).toMatchObject({
       device: { id },
     });
-    expect(sdk.calls('emulator')).toHaveLength(1);
+    expect(sdk.calls('emulator')).toHaveLength(launches);
     expect((await sdk.run(['emulator', 'delete', 'pixel', '--yes', '--json'])).json).toEqual(
       failure('EMULATOR_RUNNING'),
     );
@@ -332,6 +335,7 @@ suite('emulators', () => {
     const results = await Promise.all(
       ['one', 'two'].map((name) => sdk.run(['emulator', 'start', name, '--wait', '--json'])),
     );
+    for (const { json } of results) expect(json).toMatchObject({ success: true });
     const devices = results.map(({ json }) => json.device as unknown as { id: string; name: string });
     expect(devices.map((device) => device.name)).toEqual(['one', 'two']);
     expect(devices[0]?.id).not.toBe(devices[1]?.id);
