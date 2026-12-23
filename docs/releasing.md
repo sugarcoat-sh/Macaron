@@ -27,8 +27,6 @@ Each file is attested: `gh attestation verify <file> --repo sugarcoat-sh/Macaron
 The macOS builds are signed and notarised once the repository has these secrets, which have the same names as those of Patisserie. With
 none of them everything is built all the same, but macOS refuses to open what people download until they allow it in its settings.
 
-> These steps have never run. Expect to have to fix something the first time, and use a run started by hand for that.
-
 | Secret | |
 | --- | --- |
 | `APPLE_CERTIFICATE` | A *Developer ID Application* certificate with its key, exported from Keychain Access as `.p12`, in Base64: `base64 -i certificate.p12 \| pbcopy` |

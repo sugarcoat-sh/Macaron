@@ -12,7 +12,7 @@
 
 ## Next
 
-**Phase 7.** The first release, once the repository has the secrets to sign it for macOS.
+**Phase 7.** The first release.
 
 **Later.** Showing the video of scrcpy inside the desktop app, which opens it in a window of its own for now.
 
@@ -43,6 +43,7 @@ On macOS and Windows, by CI on every push:
 - Unit tests, `java install` and `setup` against simulated servers, and the standalone build.
 - Building a Gradle project, and creating keys, signing and verifying with the real tools.
 - Storing passwords in the macOS Keychain and the Windows Credential Manager.
+- Signing with a Developer ID and notarisation, by the release workflow on Apple silicon and Intel.
 - On macOS also every command against simulated tools, and tab completion in zsh and bash.
 
 On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
@@ -61,5 +62,5 @@ Not at all:
 
 - Emulators and devices on Windows. The desktop app is only built there.
 - Mirroring with scrcpy beyond starting and ending it. The emulator without hardware acceleration gives it no picture.
-- Signing with a Developer ID, and notarisation. The Windows builds are not signed.
+- Signing on Windows. The builds are not signed.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.
