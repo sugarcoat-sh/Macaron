@@ -61,3 +61,7 @@ jobs:
               echo "Approve \`$package\` under Staged Packages on npmjs.com." >> "$GITHUB_STEP_SUMMARY"
             fi
           done
+      # npm itself only says that it needs a login.
+      - name: Say why npm did not trust this workflow
+        if: failure()
+        run: grep -hoE 'verbose oidc .*' ~/.npm/_logs/*.log | sort -u || true
