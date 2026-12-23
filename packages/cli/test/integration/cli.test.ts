@@ -1,0 +1,593 @@
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { lockOwner } from '../../../core/src/lock.ts';
+import { APP, FakeSdk, IMAGE, phone } from './fake-sdk.ts';
+
+const failure = (code: string) => ({ success: false, error: expect.objectContaining({ code }) });
+
+afterAll(() => FakeSdk.cleanUp());
+
+/** The fake tools are shell scripts. */
+const suite = describe.skipIf(process.platform === 'win32').concurrent;
+
+suite('devices', () => {
+  it('distinguishes ready, booting, offline and unauthorised devices', async () => {
+    const sdk = new FakeSdk({
+      devices: [
+        phone({ serial: 'READY' }),
+        phone({ serial: 'BOOTING', bootAt: Date.now() + 60_000 }),
+        phone({ serial: 'OFFLINE', state: 'offline' }),
+        phone({ serial: 'NEW', state: 'unauthorized' }),
+      ],
+    });
+    const { json, exitCode } = await sdk.run(['device', 'list', '--json']);
+    expect(exitCode).toBe(0);
+    const devices = json.devices as unknown as { id: string; status: string }[];
+    expect(devices.map(({ id, status }) => [id, status])).toEqual([
+      ['READY', 'ready'],
+      ['BOOTING', 'booting'],
+      ['OFFLINE', 'offline'],
+      ['NEW', 'unauthorized'],
+    ]);
+    expect(devices[0]).toMatchObject({
+      name: 'Acme Fake Phone',
+      apiLevel: 36,
+      kind: 'physical',
+      connection: 'usb',
+    });
+  });
+
+  it('refuses to guess between several devices', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ serial: 'A' }), phone({ serial: 'B' })] });
+    const { json, exitCode } = await sdk.run(['app', 'list', '--json']);
+    expect(exitCode).toBe(4);
+    expect(json).toMatchObject({
+      success: false,
+      error: { code: 'MULTIPLE_DEVICES', details: { devices: ['A', 'B'] } },
+    });
+    expect((await sdk.run(['app', 'list', '--json', '--device', 'B'])).exitCode).toBe(0);
+    expect((await sdk.run(['app', 'list', '--json'], { MACARON_DEVICE: 'B' })).exitCode).toBe(0);
+  });
+
+  it('remembers aliases and the default device', async () => {
+    const sdk = new FakeSdk({
+      devices: [phone({ serial: 'A' }), phone({ serial: 'emulator-5554', avd: 'pixel' })],
+    });
+    expect((await sdk.run(['device', 'alias', 'test-phone', 'emulator-5554', '--json'])).json).toMatchObject({
+      device: { name: 'test-phone' },
+    });
+    expect((await sdk.run(['device', 'use', 'test-phone', '--json'])).json).toMatchObject({
+      stored: 'test-phone',
+    });
+    // Emulators get another serial when started again. The alias has to follow.
+    sdk.write({ devices: [phone({ serial: 'A' }), phone({ serial: 'emulator-5560', avd: 'pixel' })] });
+    expect(
+      (await sdk.run(['device', 'shell', '--json', '--', 'getprop sys.boot_completed'])).json,
+    ).toMatchObject({ stdout: '1\n' });
+    expect(sdk.calls('adb').at(-1)?.[1]).toBe('emulator-5560');
+  });
+
+  it.each([
+    ['unauthorized', 'DEVICE_UNAUTHORIZED'],
+    ['offline', 'DEVICE_OFFLINE'],
+  ])('does not act on a device that is %s', async (state, code) => {
+    const sdk = new FakeSdk({ devices: [phone({ state })] });
+    const { json, exitCode } = await sdk.run(['app', 'list', '--json']);
+    expect(json).toEqual(failure(code));
+    expect(exitCode).toBe(4);
+  });
+
+  it('does not install on a device that is still booting', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ bootAt: Date.now() + 60_000 })] });
+    writeFileSync(join(sdk.home, 'app.apk'), '');
+    expect((await sdk.run(['app', 'install', 'app.apk', '--json'])).json).toEqual(
+      failure('DEVICE_NOT_READY'),
+    );
+    expect(sdk.calls('adb').some((call) => call.includes('install'))).toBe(false);
+  });
+
+  it('reports a refused connection, which adb does not', async () => {
+    const sdk = new FakeSdk();
+    expect((await sdk.run(['device', 'connect', '10.0.0.1:5555', '--json'])).json).toEqual(
+      failure('DEVICE_CONNECTION_FAILED'),
+    );
+    expect((await sdk.run(['device', 'connect', '--json', '--', '-x'])).json).toEqual(
+      failure('INVALID_ARGUMENT'),
+    );
+  });
+
+  it('sends the pairing code over stdin and never shows it', async () => {
+    const sdk = new FakeSdk();
+    const good = await sdk.run(['device', 'pair', '10.0.0.1:5555', '--json'], {
+      MACARON_PAIRING_CODE: '123456',
+    });
+    expect(good.json).toMatchObject({ success: true });
+    const bad = await sdk.run(['device', 'pair', '10.0.0.1:5555', '--json', '--verbose'], {
+      MACARON_PAIRING_CODE: '654321',
+    });
+    expect(bad.json).toEqual(failure('DEVICE_CONNECTION_FAILED'));
+    expect(bad.stdout + bad.stderr + readFileSync(join(sdk.sdk, 'calls.log'), 'utf8')).not.toMatch(
+      /654321|123456/,
+    );
+  });
+
+  it('streams connection events, including the end of a boot', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ bootAt: Date.now() + 1500 })] });
+    const { done } = sdk.spawn(['device', 'watch', '--json', '--timeout', '6s']);
+    setTimeout(() => sdk.write({ devices: [] }), 4500);
+    const { stdout, exitCode } = await done;
+    const events = stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(events.map((event) => [event.type, event.device?.status])).toEqual([
+      ['connected', 'booting'],
+      ['changed', 'ready'],
+      ['disconnected', 'disconnected'],
+      ['end', undefined],
+    ]);
+    expect(exitCode).toBe(0);
+  });
+});
+
+suite('environment', () => {
+  it('explains a missing SDK', async () => {
+    const sdk = new FakeSdk();
+    const env = { ANDROID_HOME: '', PATH: '/nonexistent' };
+    const { json, exitCode } = await sdk.run(['sdk', 'info', '--json'], env);
+    // A machine-wide SDK, as on CI runners, is legitimately found.
+    if (json.success) return;
+    expect(json).toEqual(failure('SDK_NOT_FOUND'));
+    expect(exitCode).toBe(3);
+  });
+
+  it('explains a missing tool and how to install it', async () => {
+    const sdk = new FakeSdk({}, { tools: ['adb', 'android'] });
+    writeFileSync(join(sdk.home, 'x'), '');
+    const { json, exitCode } = await sdk
+      .run(['raw', 'emulator', '--', '-help'], { PATH: '/nonexistent' })
+      .then(async (raw) => ({
+        json: (await sdk.run(['doctor', '--json'], { PATH: '/nonexistent' })).json,
+        exitCode: raw.exitCode,
+      }));
+    expect(exitCode).toBe(3);
+    expect(json.checks).toContainEqual(
+      expect.objectContaining({
+        id: 'emulator',
+        status: 'warn',
+        suggestion: 'Install it: macaron sdk install emulator',
+      }),
+    );
+  });
+
+  it('reports an ADB server that does not start', async () => {
+    const sdk = new FakeSdk({ adb: 'no-server' });
+    expect((await sdk.run(['device', 'list', '--json'])).json).toEqual(failure('ADB_SERVER_FAILED'));
+    const doctor = await sdk.run(['doctor', '--strict', '--json']);
+    expect(doctor.json).toEqual(failure('ENVIRONMENT_UNHEALTHY'));
+    expect(doctor.exitCode).toBe(3);
+  });
+
+  it('treats unreadable ADB output as no devices', async () => {
+    const sdk = new FakeSdk({ adb: 'garbage' });
+    expect((await sdk.run(['device', 'list', '--json'])).json).toEqual({ success: true, devices: [] });
+  });
+
+  it('installs packages only once the licence is accepted, and without reporting usage', async () => {
+    const sdk = new FakeSdk();
+    const refused = await sdk.run(['sdk', 'install', IMAGE, '--json', '--yes']);
+    expect(refused.json).toEqual(failure('LICENSES_NOT_ACCEPTED'));
+    const { json, stderr } = await sdk.run([
+      'sdk',
+      'install',
+      IMAGE,
+      '--json',
+      '--verbose',
+      '--accept-licenses',
+    ]);
+    expect(json).toMatchObject({ success: true, packages: [{ path: IMAGE, version: '1' }] });
+    expect(JSON.parse(stderr.trim())).toMatchObject({
+      type: 'progress',
+      operation: 'sdk.install',
+      percent: 50,
+    });
+    expect(sdk.calls('android')).toEqual([
+      ['--no-metrics', `--sdk=${sdk.sdk}`, 'sdk', 'install', IMAGE.replaceAll(';', '/')],
+    ]);
+  });
+
+  it.each(['fails', 'incomplete'] as const)('notices when an install %s', async (install) => {
+    const sdk = new FakeSdk({ install });
+    expect((await sdk.run(['sdk', 'install', 'emulator-x', '--json', '--accept-licenses'])).json).toEqual(
+      failure('SDK_INSTALL_FAILED'),
+    );
+  });
+});
+
+suite('emulators', () => {
+  const create = async (sdk: FakeSdk, ...names: string[]) => {
+    sdk.installPackage(IMAGE);
+    for (const name of names) {
+      const { json } = await sdk.run(['emulator', 'create', name, '--image', IMAGE, '--json']);
+      expect(json).toMatchObject({ success: true });
+    }
+  };
+
+  it('creates with custom hardware', async () => {
+    const sdk = new FakeSdk();
+    sdk.installPackage(IMAGE);
+    const args = [
+      'emulator',
+      'create',
+      'pixel',
+      '--image',
+      IMAGE,
+      '--ram',
+      '3072',
+      '--cores',
+      '2',
+      '--resolution',
+      '720x1280',
+      '--density',
+      '320',
+      '--json',
+    ];
+    expect((await sdk.run(args)).json).toMatchObject({
+      emulator: {
+        name: 'pixel',
+        ramMb: 3072,
+        cpuCores: 2,
+        screen: { width: 720, height: 1280, density: 320 },
+        systemImageInstalled: true,
+      },
+    });
+    expect((await sdk.run(args)).json).toEqual(failure('EMULATOR_EXISTS'));
+    const bad = await sdk.run([
+      'emulator',
+      'create',
+      'other',
+      '--image',
+      IMAGE,
+      '--profile',
+      'nope',
+      '--json',
+    ]);
+    expect(bad.json).toMatchObject({
+      error: { code: 'EMULATOR_CREATE_FAILED', suggestion: expect.stringContaining('profiles') },
+    });
+  });
+
+  it('suggests the exact system image to install', async () => {
+    const sdk = new FakeSdk();
+    const { json, exitCode } = await sdk.run(['emulator', 'create', 'pixel', '--image', IMAGE, '--json']);
+    expect(json).toMatchObject({
+      error: {
+        code: 'SYSTEM_IMAGE_NOT_FOUND',
+        suggestion: `Install one with: macaron sdk install "${IMAGE}"`,
+      },
+    });
+    expect(exitCode).toBe(3);
+  });
+
+  it('starts, waits for Android rather than ADB, reuses and stops', async () => {
+    const sdk = new FakeSdk({ emulator: { adbAfter: 300, bootAfter: 1500, servicesAfter: 2500 } });
+    await create(sdk, 'pixel');
+    const started = performance.now();
+    const { json, stderr } = await sdk.run([
+      'emulator',
+      'start',
+      'pixel',
+      '--wait',
+      '--headless',
+      '--json',
+      '--verbose',
+    ]);
+    expect(performance.now() - started).toBeGreaterThan(2400);
+    expect(json).toMatchObject({
+      success: true,
+      device: { name: 'pixel', apiLevel: 36, status: 'ready', kind: 'emulator' },
+    });
+    const stages = stderr
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line).stage as string);
+    expect(stages[0]).toBe('launching');
+    expect(stages.slice(-3)).toEqual(['booting', 'starting-services', 'ready']);
+    const id = (json.device as unknown as { id: string }).id;
+    expect(sdk.read().devices[0]?.args).toEqual([
+      '-avd',
+      'pixel',
+      '-port',
+      id.replace('emulator-', ''),
+      '-no-window',
+      '-no-audio',
+      '-no-boot-anim',
+    ]);
+
+    expect((await sdk.run(['emulator', 'start', 'pixel', '--wait', '--json'])).json).toMatchObject({
+      device: { id },
+    });
+    expect(sdk.calls('emulator')).toHaveLength(1);
+    expect((await sdk.run(['emulator', 'delete', 'pixel', '--yes', '--json'])).json).toEqual(
+      failure('EMULATOR_RUNNING'),
+    );
+
+    expect((await sdk.run(['emulator', 'stop', '--json'])).json).toMatchObject({
+      emulator: { name: 'pixel', running: false },
+    });
+    // Only finished once the process has ended, so that it can be started again straight away.
+    const lock = join(sdk.home, '.android/avd/pixel.avd/hardware-qemu.ini.lock');
+    expect(existsSync(lock)).toBe(true);
+    expect(await lockOwner(lock)).not.toBe('running');
+    expect((await sdk.run(['emulator', 'delete', 'pixel', '--yes', '--json'])).json).toMatchObject({
+      success: true,
+    });
+    expect((await sdk.run(['emulator', 'list', '--json'])).json).toEqual({ success: true, emulators: [] });
+  });
+
+  it('runs two at once, even when started together, and stops only the one named', async () => {
+    const sdk = new FakeSdk();
+    await create(sdk, 'one', 'two');
+    const results = await Promise.all(
+      ['one', 'two'].map((name) => sdk.run(['emulator', 'start', name, '--wait', '--json'])),
+    );
+    const devices = results.map(({ json }) => json.device as unknown as { id: string; name: string });
+    expect(devices.map((device) => device.name)).toEqual(['one', 'two']);
+    expect(devices[0]?.id).not.toBe(devices[1]?.id);
+    await sdk.run(['emulator', 'stop', 'one', '--json']);
+    expect(sdk.read().devices.map((device) => device.avd)).toEqual(['two']);
+  });
+
+  it('gives up on a boot that takes too long, leaving the emulator running', async () => {
+    const sdk = new FakeSdk({ emulator: { bootAfter: 60_000 } });
+    await create(sdk, 'slow');
+    const { json, exitCode } = await sdk.run([
+      'emulator',
+      'start',
+      'slow',
+      '--wait',
+      '--timeout',
+      '1s',
+      '--json',
+    ]);
+    expect(json).toMatchObject({
+      error: { code: 'EMULATOR_BOOT_TIMEOUT', details: { stage: 'booting', running: true } },
+    });
+    expect(exitCode).toBe(5);
+    expect(sdk.read().devices).toHaveLength(1);
+  });
+
+  it('stops an emulator it started when cancelled', async () => {
+    const sdk = new FakeSdk({ emulator: { bootAfter: 60_000 } });
+    await create(sdk, 'pixel');
+    const { child, done } = sdk.spawn(['emulator', 'start', 'pixel', '--wait', '--json']);
+    await expect.poll(() => sdk.read().devices.length, { timeout: 10_000 }).toBe(1);
+    child.kill('SIGINT');
+    const { json, exitCode } = await done;
+    expect(json).toEqual(failure('OPERATION_CANCELLED'));
+    expect(exitCode).toBe(130);
+    expect(sdk.read().devices).toHaveLength(0);
+  });
+
+  it.each([
+    [
+      'at launch',
+      { exit: 'ERROR        | x86_64 emulation currently requires hardware acceleration!' },
+      /acceleration/,
+    ],
+    ['while booting', { bootAfter: 60_000, dieAfter: 1200 }, /gfxstream crashed/],
+  ])('explains an emulator that dies %s', async (_, emulator, message) => {
+    const sdk = new FakeSdk({ emulator });
+    await create(sdk, 'pixel');
+    const { json } = await sdk.run(['emulator', 'start', 'pixel', '--wait', '--json']);
+    expect(json).toMatchObject({
+      error: { code: 'EMULATOR_START_FAILED', message: expect.stringMatching(message) },
+    });
+  });
+});
+
+suite('apps', () => {
+  it('translates install failures and suggests a way out', async () => {
+    const sdk = new FakeSdk({
+      devices: [phone({ installFailure: 'INSTALL_FAILED_UPDATE_INCOMPATIBLE: signatures do not match' })],
+    });
+    writeFileSync(join(sdk.home, 'app.apk'), '');
+    const { json, exitCode } = await sdk.run(['install', 'app.apk', '--json']);
+    expect(json).toMatchObject({
+      error: {
+        code: 'APP_INSTALL_FAILED',
+        suggestion: expect.stringContaining('Uninstall'),
+        details: { reason: 'INSTALL_FAILED_UPDATE_INCOMPATIBLE' },
+      },
+    });
+    expect(exitCode).toBe(1);
+  });
+
+  it('installs split APKs together', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    for (const name of ['base.apk', 'split_config.en.apk']) writeFileSync(join(sdk.home, name), '');
+    expect((await sdk.run(['app', 'install', '.', '--json'])).json).toMatchObject({
+      success: true,
+      app: null,
+    });
+    expect(sdk.calls('adb').at(-1)).toEqual([
+      '-s',
+      'PHONE1',
+      'install-multiple',
+      '-r',
+      join(sdk.home, 'base.apk'),
+      join(sdk.home, 'split_config.en.apk'),
+    ]);
+  });
+
+  it('launches by package through the shortcut', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    expect((await sdk.run(['launch', APP, '--json'])).json).toEqual({
+      success: true,
+      launch: {
+        package: APP,
+        activity: `${APP}/.MainActivity`,
+        pid: 100,
+        launchState: 'COLD',
+        totalTimeMs: 120,
+      },
+      device: 'PHONE1',
+    });
+  });
+
+  it('changes nothing without confirmation or with --dry-run', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    for (const action of ['uninstall', 'clear']) {
+      const refused = await sdk.run(['app', action, APP, '--json']);
+      expect(refused.json).toEqual(failure('CONFIRMATION_REQUIRED'));
+      expect(refused.exitCode).toBe(2);
+      expect((await sdk.run(['app', action, APP, '--json', '--yes', '--dry-run'])).json).toMatchObject({
+        dryRun: true,
+        plan: { summary: expect.any(String) },
+      });
+    }
+    expect(
+      sdk.calls('adb').some((call) => call.includes('uninstall') || call.join(' ').includes('pm clear')),
+    ).toBe(false);
+    expect((await sdk.run(['app', 'uninstall', APP, '--json', '--yes'])).json).toMatchObject({
+      success: true,
+    });
+    expect((await sdk.run(['app', 'uninstall', APP, '--json', '--yes'])).json).toEqual(
+      failure('APP_NOT_FOUND'),
+    );
+  });
+
+  it('rejects package names that are not', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    expect((await sdk.run(['app', 'stop', 'com.example;reboot', '--json'])).json).toEqual(
+      failure('INVALID_ARGUMENT'),
+    );
+  });
+});
+
+suite('logs and screen', () => {
+  it('filters by app, level and text', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { json } = await sdk.run(['logs', '--app', APP, '--json']);
+    expect((json.entries as unknown as { message: string }[]).map((entry) => entry.message)).toEqual([
+      'created',
+      'multi-line',
+      'second line: ünïcödé',
+    ]);
+    expect(
+      (await sdk.run(['logs', '--app', APP, '--level', 'warning', '--search', 'MULTI', '--json'])).json,
+    ).toMatchObject({ count: 1 });
+    expect((await sdk.run(['logs', '--app', APP, '--lines', '1', '--json'])).json).toMatchObject({
+      count: 1,
+      truncated: true,
+    });
+    expect((await sdk.run(['logs', '--app', 'com.missing', '--json'])).json).toEqual(
+      failure('APP_NOT_FOUND'),
+    );
+  });
+
+  it('follows as JSON lines for as long as asked', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { stdout, exitCode } = await sdk.run([
+      'logs',
+      '--app',
+      APP,
+      '--follow',
+      '--json',
+      '--timeout',
+      '3s',
+    ]);
+    const events = stdout
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line));
+    expect(events.length).toBeGreaterThan(5);
+    expect(events.at(-2)).toMatchObject({ type: 'log', entry: { message: expect.stringMatching(/^tick/) } });
+    expect(events.at(-1)).toEqual({ type: 'end', success: true });
+    expect(exitCode).toBe(0);
+  });
+
+  it('ends a stream with an error when the device goes away', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ logcat: 'dies' })] });
+    const { stdout, exitCode } = await sdk.run(['logs', '--follow', '--json']);
+    expect(JSON.parse(stdout.trim().split('\n').at(-1) ?? '')).toMatchObject({
+      type: 'error',
+      success: false,
+      error: { code: 'DEVICE_OFFLINE' },
+    });
+    expect(exitCode).toBe(4);
+  });
+
+  it('writes logs and screenshots to files', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    expect((await sdk.run(['logs', '--app', APP, '--output', 'app.log', '--json'])).json).toMatchObject({
+      file: 'app.log',
+      count: 3,
+    });
+    expect(readFileSync(join(sdk.home, 'app.log'), 'utf8')).toMatch(/info MacaronFixture: created\n/);
+    expect((await sdk.run(['screenshot', 'out/shot.png', '--json'])).json).toMatchObject({
+      screenshot: { width: 1080, height: 2340 },
+    });
+    expect(
+      readFileSync(join(sdk.home, 'out/shot.png')).equals(readFileSync(join(sdk.sdk, 'screenshot.png'))),
+    ).toBe(true);
+    expect((await sdk.run(['logs', '--output', 'no/such/dir/x.log', '--json'])).json).toEqual(
+      failure('FILE_WRITE_FAILED'),
+    );
+  });
+
+  it('does not save a truncated screenshot', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ screen: 'truncated' })] });
+    expect((await sdk.run(['screenshot', 'shot.png', '--json'])).json).toEqual(
+      failure('SCREEN_CAPTURE_FAILED'),
+    );
+    expect(existsSync(join(sdk.home, 'shot.png'))).toBe(false);
+  });
+});
+
+suite('conventions', () => {
+  it('never prints anything but JSON on stdout with --json, even for usage errors', async () => {
+    const sdk = new FakeSdk();
+    for (const [args, code] of [
+      [['emulatr', '--json'], 'INVALID_ARGUMENT'],
+      [['emulator', '--json'], 'MISSING_ARGUMENT'],
+      [['emulator', 'start', '--json'], 'MISSING_ARGUMENT'],
+      [['device', 'list', '--nope', '--json'], 'INVALID_ARGUMENT'],
+      [['input', 'tap', 'a', '5', '--json'], 'INVALID_ARGUMENT'],
+      [['logs', '--level', 'loud', '--json'], 'INVALID_ARGUMENT'],
+      [['logs', '--since', 'soon', '--json', '--device', 'x'], 'DEVICE_NOT_FOUND'],
+      [['device', 'list', '--timeout', 'x', '--json'], 'INVALID_ARGUMENT'],
+      [['--json', 'app', 'uninstall'], 'MISSING_ARGUMENT'],
+    ] as const) {
+      const { json, stderr, exitCode } = await sdk.run([...args]);
+      expect(json, args.join(' ')).toEqual(failure(code));
+      expect(stderr).toBe('');
+      expect(exitCode).not.toBe(0);
+    }
+  });
+
+  it('prints errors for people on stderr', async () => {
+    const { stdout, stderr, exitCode } = await new FakeSdk().run(['app', 'list']);
+    expect(stdout).toBe('');
+    expect(stderr).toBe(
+      'Error: No Android device is connected.\nConnect a device with USB debugging enabled, or run "macaron emulator start".\n',
+    );
+    expect(exitCode).toBe(4);
+  });
+
+  it('passes raw arguments and exit codes through', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { stdout } = await sdk.run(['raw', 'adb', '--', 'devices', '-l', '--json']);
+    expect(stdout).toContain('PHONE1');
+    expect(sdk.calls('adb')).toEqual([['devices', '-l', '--json']]);
+    expect((await sdk.run(['shell', 'nonsense'])).exitCode).toBe(127);
+  });
+
+  it('gives up at --timeout', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ bootAt: Date.now() + 60_000 })] });
+    const { json, exitCode } = await sdk.run(['device', 'wait', '--timeout', '500ms', '--json']);
+    expect(json).toEqual(failure('DEVICE_WAIT_TIMEOUT'));
+    expect(exitCode).toBe(5);
+  });
+});

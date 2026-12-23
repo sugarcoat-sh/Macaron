@@ -1,0 +1,7 @@
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=sh.sugarcoat.macaron.fixture/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: sh.sugarcoat.macaron.fixture/.MainActivity
+TotalTime: 7192
+WaitTime: 7255
+Complete

@@ -1,0 +1,10 @@
+# Fixtures
+
+Captured on Linux on 2026-12-23 from platform-tools 37.0.3, emulator 37.3.10, command-line tools 24.0, build-tools
+36.0.0 and an `android-30;default;x86_64` emulator with `e2e/fixture-app` installed. `packages.txt`, `getprop.txt`
+and `dump-package.txt` are unedited. `logcat.txt` is an excerpt with two long kernel lines cut short.
+
+`gradle-*.txt` and `junit-*.xml` come from `e2e/gradle-app` (Gradle 9.9.4, Android Gradle Plugin 9.5.3) with a mistake
+put in on purpose. `sdkmanager-list.txt` is an excerpt from command-line tools 19.0, `android-sdk-list.txt` one from
+24.0. `repository-cmdline-tools.xml` is an excerpt of Google's `repository2-3.xml`, and `adoptium.json` an answer of
+api.adoptium.net.

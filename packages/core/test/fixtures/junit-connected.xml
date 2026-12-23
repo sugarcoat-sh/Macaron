@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuites tests="1" failures="0" errors="0" skipped="0" time="0.000" timestamp="2026-12-23T03:13:19" hostname="localhost">
+  <testsuite name="sh.sugarcoat.macaron.gradlefixture.PackageTest" tests="1" failures="0" errors="0" skipped="0" time="0.012" timestamp="2026-12-23T03:13:19" hostname="localhost">
+    <properties>
+      <property name="device" value="emulator-5554" />
+    </properties>
+    <testcase name="runsInTheApp" classname="sh.sugarcoat.macaron.gradlefixture.PackageTest" time="0.012" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,87 @@
+# Architecture
+
+```text
+packages/cli   @sugarcoat.sh/macaron        definitions of commands, prompts, output
+      │                                     (later: MCP server and desktop app, next to it)
+packages/core  @sugarcoat.sh/macaron-core   everything Macaron knows about Android
+      │
+adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool
+```
+
+**Core** knows nothing about terminals, arguments or prompts. `Macaron` wires it together:
+
+- `process.ts` is the only place that starts subprocesses. Arguments are arrays and never pass through a shell.
+- `sdk.ts`, `java.ts` and `config.ts` find things.
+- `adb.ts` runs `adb`, parses its output and translates its errors.
+- `device.ts` is a device, with `apps`, `files`, `network`, `logs`, `screen` and `input` on it.
+- `readiness.ts` decides when Android is usable, for emulators and devices alike.
+- `emulators.ts` manages virtual devices and the life of the emulator process.
+- `project.ts` finds projects, `gradle.ts` builds and tests them, and `gradle-output.ts` makes sense of what Gradle prints.
+- `run.ts` and `setup.ts` combine the others into one step.
+- `download.ts`, `zip.ts` and `lock.ts` fetch, verify and unpack things, one process at a time.
+- `models.ts` holds the data models as Zod schemas.
+
+**CLI** commands are plain objects (`define.ts`) with an input schema, an output schema, prompts, examples and a `run` function.
+`program.ts` turns them into a Commander program. `macaron schema`, `--help` and `docs/cli.md` are generated from the same
+objects, and tests check that every example parses.
+
+## Decisions
+
+**Two packages, not eleven.** The specification proposes separate packages for adb, sdk, emulator, types and so on, and also
+asks not to create boundaries without a purpose. Those parts are always used together and share internals, so they are modules
+of core. The MCP server and the desktop app will be packages, since they are separate products.
+
+**The npm scope is `@sugarcoat.sh`.** The specification suggests `@sugarcoat`, but Butter is already published under
+`@sugarcoat.sh`.
+
+**Google's Android CLI is an adapter, not a dependency.** During 2026 Google deprecated `sdkmanager`, `avdmanager` and direct use
+of `emulator` in favour of a new `android` command. In command-line tools 24, `sdkmanager` already forwards to it.
+Macaron uses `android` to install packages when it is present, and `sdkmanager` otherwise. It keeps calling `emulator` and
+`avdmanager`, because `android emulator` (24.0) cannot choose the port, name, system image, acceleration or boot timeout. The port
+is what lets Macaron know which emulator is which. Expect these to be the next adapters to change.
+
+**Macaron asks for licence consent itself.** The new `sdkmanager` no longer does: installing counts as agreeing. So
+`sdk install` refuses without `--accept-licenses` or a confirmed prompt, and `--yes` is deliberately not enough. The `sdk licenses`
+command from the specification was left out, as the tool behind it has become a no-op.
+
+**Gradle describes the project itself.** Build files are programs, so reading them as text only goes so far. Macaron passes
+Gradle an init script that asks the Android Gradle Plugin for modules and variants. It lives in Macaron's own directory, so the
+project stays untouched, and it works with the configuration cache. APKs are found through the `output-metadata.json` the
+plugin writes, not by guessing file names.
+
+**Downloads are verified, and continue where they stopped.** Google publishes SHA-1 checksums for the command-line tools, and
+Adoptium SHA-256 for JDKs. bundletool is pinned to one version whose SHA-256 is in the source. SDK packages are
+downloaded and verified by Google's own tool.
+
+**bundletool needs a debug key that exists.** Installing an `.aab` means signing the APKs made from it. Macaron uses the debug key
+that Android builds create, and fails if there is none. Creating keys belongs to the signing phase.
+
+**An emulator is identified by asking it.** Macaron picks a free port, then checks that the emulator answering there reports the
+expected name. Names map to ADB serials through the emulator console, which works before Android has booted.
+
+**Ready means the package manager answers.** Being listed by ADB is not enough, nor is `sys.boot_completed`, which can be set
+slightly earlier.
+
+**Cancelling a start stops the emulator, timing out does not.** Someone who presses Ctrl-C does not want it. Someone whose boot
+timed out may want to wait longer.
+
+**App logs are matched by user id.** Process ids change when an app restarts. The user id does not, so following an app needs no
+bookkeeping. Apps that share a user id are shown together.
+
+**Success and exit code always agree.** `macaron doctor` therefore exits with 0 even when it finds problems. `doctor --strict` turns
+them into an error, for CI.
+
+**App labels are not listed.** Android has no command that returns them, and reading them would mean downloading every APK.
+`app install` shows the label, as it has the APK at hand.
+
+**Standalone executables use Node.js SEA for now.** Measured on Linux x64 with Node.js 24.24.0 and Bun 1.5.0, as medians of 15 runs:
+
+| | Size | Compressed | `--version` | `emulator list` | Peak memory |
+| --- | --- | --- | --- | --- | --- |
+| npm package | | | 104 ms | 116 ms | |
+| Node.js SEA | 110 MB | 41 MB | 55 ms | 69 ms | 84 MB |
+| Bun compile | 165 MB | 82 MB | 20 ms | 28 ms | 46 MB |
+
+All integration tests pass with each of them. SEA is half the download and runs on the same runtime as the npm package. Bun starts
+faster, uses less memory and can build for other platforms. The choice should be made again when the desktop app needs its sidecar,
+where memory matters more. No code depends on it.

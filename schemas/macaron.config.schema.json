@@ -1,0 +1,99 @@
+{
+  "title": "Macaron configuration",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "sdk": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "Android SDK directory.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {}
+    },
+    "java": {
+      "type": "object",
+      "properties": {
+        "home": {
+          "description": "JDK directory.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {}
+    },
+    "device": {
+      "description": "Default device: an alias, serial or emulator name.",
+      "type": "string",
+      "minLength": 1
+    },
+    "emulator": {
+      "type": "object",
+      "properties": {
+        "default": {
+          "description": "Emulator started when none is named.",
+          "type": "string",
+          "minLength": 1
+        },
+        "profile": {
+          "description": "Device profile for new emulators, such as pixel_9.",
+          "type": "string",
+          "minLength": 1
+        },
+        "apiLevel": {
+          "description": "Android API level for new emulators.",
+          "type": "integer",
+          "exclusiveMinimum": 0,
+          "maximum": 9007199254740991
+        }
+      },
+      "additionalProperties": {}
+    },
+    "project": {
+      "type": "object",
+      "properties": {
+        "directory": {
+          "description": "Directory of the app project, relative to this file.",
+          "type": "string",
+          "minLength": 1
+        },
+        "module": {
+          "description": "Gradle module of the app, such as :app. Needed only when there are several.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {}
+    },
+    "build": {
+      "type": "object",
+      "properties": {
+        "variant": {
+          "description": "Variant built when none is named, such as freeDebug.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {}
+    },
+    "aliases": {
+      "description": "Device aliases. Values are ADB serials, or avd:<name> for emulators.",
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "additionalProperties": {}
+}

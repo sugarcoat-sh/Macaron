@@ -1,0 +1,31 @@
+{
+  "name": "@sugarcoat.sh/macaron",
+  "version": "0.1.0",
+  "description": "Android development, made sweet. One CLI and typed API for devices, emulators, apps and logs.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "macaron": "./dist/bin.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.9.0",
+    "@sugarcoat.sh/macaron-core": "^0.1.0",
+    "commander": "^15.1.0",
+    "zod": "^4.6.7"
+  }
+}

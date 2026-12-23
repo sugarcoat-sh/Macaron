@@ -1,0 +1,13 @@
+--------- beginning of kernel
+         1797991726.030  root     0     0 I         : Linux version 5.4.86-android11-2-00006-gae78026f427c-ab7595864 (build-user@build-host) (Android (7284624, 
+         1797991726.030  root     0     0 I Command line: 8250.nr_uarts=1 clocksource=pit no_timer_check console=0 mac80211_hwsim.channels=2 loop.max_part=7 ram
+         1797991726.030  root     0     0 I x86/fpu : x87 FPU will use FXSAVE
+         1797991726.030  root     0     0 I         : BIOS-provided physical RAM map:
+         1797991726.030  root     0     0 I BIOS-e820: [mem 0x0000000000000000-0x000000000009fbff] usable
+         1797991976.677 10130  2438  2438 I MacaronFixture: created
+         1797991976.677 10130  2438  2438 W MacaronFixture: multi-line
+         1797991976.677 10130  2438  2438 W MacaronFixture: second line: ünïcödé
+         1797991800.880  1000   557   557 I SystemServiceManager: Starting com.android.server.wm.ActivityTaskManagerService$Lifecycle
+         1797991801.936  1000   557   557 I SystemServerTiming: OnBootPhase_100_com.android.server.wm.ActivityTaskManagerService$Lifecycle
+         1797991801.936  1000   557   557 D SystemServerTiming: OnBootPhase_100_com.android.server.wm.ActivityTaskManagerService$Lifecycle took to complete: 0ms
+         1797991828.728  1000   557   557 I ActivityTaskManager: Loaded persisted task ids for user 0

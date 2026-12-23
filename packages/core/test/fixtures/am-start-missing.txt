@@ -1,0 +1,3 @@
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.LAUNCHER] flg=0x10200000 cmp=sh.sugarcoat.macaron.fixture/.MainActivity }
+Error type 3
+Error: Activity class {sh.sugarcoat.macaron.fixture/sh.sugarcoat.macaron.fixture.MainActivity} does not exist.

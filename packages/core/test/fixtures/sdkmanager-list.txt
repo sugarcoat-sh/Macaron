@@ -1,0 +1,22 @@
+Warning: Observed package id 'cmdline-tools;19.0' in inconsistent location '/tmp/fresh/sdk/cmdline-tools/latest' (Expected '/tmp/fresh/sdk/cmdline-tools/19.0')
+Loading package information...                                                  Loading local repository...                                                     Warning: Observed package id 'cmdline-tools;19.0' in inconsistent location '/tmp/fresh/sdk/cmdline-tools/latest' (Expected '/tmp/fresh/sdk/cmdline-tools/19.0')
+Installed packages:
+  Path                 | Version | Description                    | Location            
+  -------              | ------- | -------                        | -------             
+  build-tools;36.0.0   | 36.0.0  | Android SDK Build-Tools 36     | build-tools/36.0.0  
+  cmdline-tools;19.0   | 19.0    | Android SDK Command-line Tools | cmdline-tools/latest
+  platform-tools       | 37.0.3  | Android SDK Platform-Tools     | platform-tools      
+Available Packages:
+  Path                                                                            | Version           | Description                                                                     
+  -------                                                                         | -------           | -------                                                                         
+  build-tools;36.0.0                                                              | 36.0.0            | Android SDK Build-Tools 36                                                      
+  build-tools;36.0.0-rc1                                                          | 36.0.0 rc1        | Android SDK Build-Tools 36-rc1                                                  
+  build-tools;36.0.0-rc3                                                          | 36.0.0 rc3        | Android SDK Build-Tools 36-rc3                                                  
+  build-tools;36.0.0-rc4                                                          | 36.0.0 rc4        | Android SDK Build-Tools 36-rc4                                                  
+  build-tools;36.0.0-rc5                                                          | 36.0.0 rc5        | Android SDK Build-Tools 36-rc5                                                  
+  build-tools;36.1.0                                                              | 36.1.0            | Android SDK Build-Tools 36.1                                                    
+  build-tools;36.1.0-rc1                                                          | 36.1.0 rc1        | Android SDK Build-Tools 36.1-rc1                                                
+  cmdline-tools;19.0                                                              | 19.0              | Android SDK Command-line Tools                                                  
+  cmdline-tools;19.0-alpha01                                                      | 19.0.0 rc1        | Android SDK Command-line Tools                                                  
+  cmdline-tools;latest                                                            | 24.0              | Android SDK Command-line Tools (latest)                                         
+  platform-tools                                                                  | 37.0.3            | Android SDK Platform-Tools                                                      

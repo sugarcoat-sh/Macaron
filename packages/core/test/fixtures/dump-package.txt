@@ -1,0 +1,99 @@
+Activity Resolver Table:
+  Non-Data Actions:
+      android.intent.action.MAIN:
+        afec55d sh.sugarcoat.macaron.fixture/.MainActivity filter 18a8ed2
+          Action: "android.intent.action.MAIN"
+          Category: "android.intent.category.LAUNCHER"
+
+Key Set Manager:
+  [sh.sugarcoat.macaron.fixture]
+      Signing KeySets: 8
+
+Packages:
+  Package [sh.sugarcoat.macaron.fixture] (5800c1):
+    userId=10130
+    pkg=Package{eb8fa9b sh.sugarcoat.macaron.fixture}
+    codePath=/data/app/~~M4c6EDjYFAOFQOvTE8JWAQ==/sh.sugarcoat.macaron.fixture-iDNMciMyYGCSexWg8_WPvQ==
+    resourcePath=/data/app/~~M4c6EDjYFAOFQOvTE8JWAQ==/sh.sugarcoat.macaron.fixture-iDNMciMyYGCSexWg8_WPvQ==
+    legacyNativeLibraryDir=/data/app/~~M4c6EDjYFAOFQOvTE8JWAQ==/sh.sugarcoat.macaron.fixture-iDNMciMyYGCSexWg8_WPvQ==/lib
+    primaryCpuAbi=null
+    secondaryCpuAbi=null
+    versionCode=1 minSdk=24 targetSdk=36
+    versionName=1.0.1
+    splits=[base]
+    apkSigningVersion=4
+    applicationInfo=ApplicationInfo{eb8fa9b sh.sugarcoat.macaron.fixture}
+    flags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    privateFlags=[ PRIVATE_FLAG_ACTIVITIES_RESIZE_MODE_RESIZEABLE_VIA_SDK_VERSION ALLOW_AUDIO_PLAYBACK_CAPTURE PRIVATE_FLAG_ALLOW_NATIVE_HEAP_POINTER_TAGGING ]
+    forceQueryable=false
+    queriesPackages=[]
+    dataDir=/data/user/0/sh.sugarcoat.macaron.fixture
+    supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
+    timeStamp=2026-12-23 02:12:44
+    firstInstallTime=2026-12-23 02:12:47
+    lastUpdateTime=2026-12-23 02:12:47
+    signatures=PackageSignatures{1e38 version:4, signatures:[2e794b4f], past signatures:[]}
+    installPermissionsFixed=true
+    pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ALLOW_BACKUP ]
+    requested permissions:
+      android.permission.CAMERA
+      android.permission.INTERNET
+    install permissions:
+      android.permission.INTERNET: granted=true
+    User 0: ceDataInode=131113 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false
+    overlay paths:
+      /product/overlay/EmulationPixel5/EmulationPixel5Overlay.apk
+      gids=[3003]
+      runtime permissions:
+        android.permission.CAMERA: granted=false, flags=[ USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+
+Queries:
+  system apps queryable: false
+  queries via package name:
+  queries via intent:
+  queryable via interaction:
+    User 0:
+      [com.android.wallpaperbackup,com.android.inputdevices,com.android.keychain,android,com.android.localtransport,com.android.server.telecom,com.android.dynsystem,com.android.providers.settings,com.android.location.fused,com.android.settings,com.android.emulator.multidisplay]:
+        sh.sugarcoat.macaron.fixture
+      com.android.inputmethod.latin:
+        sh.sugarcoat.macaron.fixture
+
+Package Changes:
+  Sequence number=18
+  User 0:
+    seq=0, package=com.android.permissioncontroller
+    seq=1, package=com.android.systemui
+    seq=3, package=com.android.sdksetup
+    seq=4, package=com.android.provision
+    seq=5, package=com.android.cellbroadcastreceiver.module
+    seq=10, package=com.android.messaging
+    seq=11, package=com.android.settings
+    seq=12, package=com.android.calendar
+    seq=13, package=com.android.camera2
+    seq=14, package=sh.sugarcoat.macaron.fixture
+    seq=15, package=com.android.gallery3d
+    seq=16, package=com.android.inputmethod.latin
+    seq=17, package=com.android.nfc
+
+
+Dexopt state:
+  [sh.sugarcoat.macaron.fixture]
+    path: /data/app/~~M4c6EDjYFAOFQOvTE8JWAQ==/sh.sugarcoat.macaron.fixture-iDNMciMyYGCSexWg8_WPvQ==/base.apk
+      x86_64: [status=run-from-apk] [reason=unknown]
+
+
+Compiler stats:
+  [sh.sugarcoat.macaron.fixture]
+    (No recorded stats)
+
+APEX session state:
+
+Active APEX packages:
+
+
+Inactive APEX packages:
+
+
+Factory APEX packages:
+
+

@@ -1,0 +1,132 @@
+# API
+
+Install `@sugarcoat.sh/macaron` (not published yet) and create a `Macaron`. Nothing is looked up or started until needed.
+
+```ts
+import { Macaron, MacaronError } from '@sugarcoat.sh/macaron';
+
+const macaron = new Macaron({
+  // All optional. Each takes precedence over the environment and configuration files.
+  sdkPath: '/opt/android-sdk',
+  javaHome: '/usr/lib/jvm/java-21-openjdk',
+  device: 'pixel-9',
+});
+```
+
+| Object | What it does |
+| --- | --- |
+| `macaron.devices` | `list`, `get`, `select`, `use`, `alias`, `connect`, `disconnect`, `pair`, `watch` |
+| `macaron.emulators` | `list`, `get`, `profiles`, `systemImages`, `create`, `configure`, `clone`, `reset`, `start`, `stop`, `restart`, `delete`, `snapshots`, `saveSnapshot`, `loadSnapshot`, `deleteSnapshot` |
+| `macaron.sdk` | `path`, `info`, `packages`, `available`, `updates`, `install`, `update`, `uninstall`, `findTool` |
+| `macaron.java` | `list`, `current`, `inspect`, `install` |
+| `macaron.config` | `get`, `inspect`, `set` |
+| `macaron.project()` | Finds a project, with `info`, `build`, `test` and `clean` |
+| `macaron.run()` | Builds an app, installs and launches it |
+| `macaron.setup()`, `planSetup()` | Installs what is missing, or lists it |
+| `macaron.doctor()` | Checks the environment |
+
+## Devices
+
+`devices.get(reference)` accepts an alias, id, emulator name or model. `devices.select()` applies the same rules as the
+command line: the configured default, else the only device connected, else a `MULTIPLE_DEVICES` error.
+
+```ts
+const device = await macaron.devices.get('pixel-9');
+
+device.status; // 'ready', 'booting', 'offline', 'unauthorized', ...
+await device.waitUntilReady({ timeout: 120_000 });
+await device.info(); // battery, storage, screen
+
+await device.apps.install(['base.apk', 'split_config.en.apk'], { grantPermissions: true });
+await device.apps.launch('com.example.app');
+await device.apps.info('com.example.app');
+
+const { entries } = await device.logs.list({ app: 'com.example.app', since: 60_000, limit: 100 });
+const { data, width, height } = await device.screen.screenshot(); // PNG as a Buffer
+
+await device.input.tap(540, 1200);
+await device.input.text('hello world');
+await device.input.key('enter');
+
+await device.files.push('./photo.jpg', '/sdcard/Pictures/');
+await device.files.list('/sdcard/Pictures');
+await device.network.reverse(3000, 3000); // localhost:3000 on the device is port 3000 of this computer
+
+await device.shell(['ls', '/sdcard/My Files']); // every argument is quoted
+await device.shell('ls /sdcard | wc -l'); // shell syntax
+```
+
+A device object remembers its status from when it was created. `device.refresh()` updates it. Operations that need a booted
+device check for themselves.
+
+## Projects
+
+```ts
+const project = await macaron.project('./my-app'); // without a path, looks around the working directory
+
+const { modules } = await project.info();
+const { artifacts } = await project.build({ buildType: 'release', format: 'aab' });
+await project.test({ variant: 'freeDebug', device: device.id }); // without a device, unit tests
+
+const { device: used, launch } = await macaron.run({ project, emulator: 'pixel-9' });
+```
+
+A failed build throws `BUILD_FAILED`, whose `details` hold the `problems` with file and line, and the path of the complete log.
+`TESTS_FAILED` holds each failed test with its stack trace.
+
+## Setup
+
+Installing SDK packages needs `acceptLicenses: true`. Pass it only when the user has agreed to the
+[Android SDK licence agreement](https://developer.android.com/studio/terms).
+
+```ts
+const { steps } = await macaron.planSetup();
+if (steps.some((step) => step.status === 'missing')) await macaron.setup({ acceptLicenses: userAgreed });
+```
+
+## Events
+
+```ts
+for await (const { type, device } of macaron.devices.watch()) {
+  console.log(type, device.name, device.status); // connected, changed or disconnected
+}
+```
+
+Leaving the loop stops the underlying process, here and for `logs.stream()`.
+
+## Cancellation, timeouts and progress
+
+Every operation takes a `signal`, and long ones an `onProgress` callback:
+
+```ts
+const controller = new AbortController();
+
+await macaron.emulators.start('pixel-9', {
+  wait: true,
+  timeout: 10 * 60_000,
+  signal: controller.signal,
+  onProgress: ({ stage, message }) => console.log(stage, message),
+});
+```
+
+Emulators are meant to outlive the program that starts them. Aborting `start` stops the emulator again if that call started
+it. Reaching `timeout` leaves it running, as it may only need longer, and says so in the error.
+
+## Errors
+
+Everything thrown on purpose is a `MacaronError` with a stable `code`, a `message` for people, and usually a `suggestion`
+and structured `details`. All codes are in the [command reference](cli.md#error-codes).
+
+```ts
+try {
+  await device.apps.install('app.apk');
+} catch (error) {
+  if (error instanceof MacaronError && error.code === 'APP_INSTALL_FAILED') {
+    console.error(error.details?.reason); // such as INSTALL_FAILED_VERSION_DOWNGRADE
+  }
+}
+```
+
+## Schemas
+
+Each model is also exported as a [Zod](https://zod.dev) schema: `deviceSchema`, `emulatorSchema`, `logEntrySchema` and so on.
