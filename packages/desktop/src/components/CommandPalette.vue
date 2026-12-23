@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 import {
   chooseAndInstall,
   launchApp,
+  recordScreen,
   saveScreenshot,
   startEmulator,
   stopEmulator,
@@ -40,6 +41,7 @@ const entries = computed<Entry[]>(() => {
       ? [
           { label: 'Install app…', hint: ready.name, run: () => void chooseAndInstall() },
           { label: 'Take screenshot…', hint: ready.name, run: () => void saveScreenshot() },
+          { label: 'Record the screen…', hint: ready.name, run: () => void recordScreen() },
         ]
       : []),
     ...(emulators.data.value?.emulators ?? []).map(({ name, running }) =>

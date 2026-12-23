@@ -232,6 +232,13 @@ export const screenshotSchema = z.object({
 });
 export type Screenshot = z.infer<typeof screenshotSchema>;
 
+export const recordingSchema = z.object({
+  path: z.string(),
+  durationMs: z.number(),
+  bytes: z.number(),
+});
+export type Recording = z.infer<typeof recordingSchema>;
+
 export const UI_STATES = [
   'clickable',
   'long-clickable',

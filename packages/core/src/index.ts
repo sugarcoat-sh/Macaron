@@ -44,7 +44,9 @@ export * from './models.ts';
 export type { Endpoint } from './network.ts';
 export type { Play, PromoteOptions, PublishOptions, ReleaseOptions } from './play.ts';
 export type { OperationOptions } from './progress.ts';
+export type { RecordOptions } from './recording.ts';
 export type { RunOptions, RunOutcome } from './run.ts';
+export type { MirrorOptions } from './scrcpy.ts';
 export {
   type AndroidSdk,
   type InstallPackagesOptions,

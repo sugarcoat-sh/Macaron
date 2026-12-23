@@ -17,6 +17,7 @@ adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, ja
 - `adb.ts` runs `adb`, parses its output and translates its errors.
 - `device.ts` is a device, with `apps`, `files`, `network`, `logs`, `screen` and `input` on it.
 - `readiness.ts` decides when Android is usable, for emulators and devices alike.
+- `recording.ts` records the screen with Android's own recorder, and `scrcpy.ts` starts scrcpy, if it is installed, to mirror it.
 - `ui.ts` reads what is on the screen and finds elements in it.
 - `emulators.ts` manages virtual devices and the life of the emulator process.
 - `project.ts` finds projects, `gradle.ts` builds and tests them, and `gradle-output.ts` makes sense of what Gradle prints.

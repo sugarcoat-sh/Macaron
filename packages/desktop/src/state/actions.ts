@@ -68,9 +68,31 @@ export async function stopEmulator(name: string): Promise<void> {
   await perform('emulator.stop', { name }, { title: `Stopping ${name}` });
 }
 
+const timestamp = () => new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+
+/** Records until the user stops the task. */
+export async function recordScreen(device = currentDevice.value?.id): Promise<void> {
+  const file = await pickTarget('Save recording', `recording-${timestamp()}.mp4`, [
+    { name: 'MP4 video', extensions: ['mp4'] },
+  ]);
+  if (!file) return;
+  await perform(
+    'screen.record',
+    { file },
+    {
+      device,
+      open: true,
+      title: 'Recording the screen',
+      done: ({ recording }) => ({
+        text: `Saved ${baseName(recording.path)}`,
+        action: { label: 'Show', run: () => void showFile(recording.path) },
+      }),
+    },
+  );
+}
+
 export async function saveScreenshot(device = currentDevice.value?.id): Promise<void> {
-  const time = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
-  const file = await pickTarget('Save screenshot', `screenshot-${time}.png`, [
+  const file = await pickTarget('Save screenshot', `screenshot-${timestamp()}.png`, [
     { name: 'PNG image', extensions: ['png'] },
   ]);
   if (!file) return;

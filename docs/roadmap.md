@@ -4,17 +4,17 @@
 | --- | --- |
 | 1. CLI foundation | Done |
 | 2. Devices and emulators | Done |
-| 3. Development workflows | Done, except scrcpy |
+| 3. Development workflows | Done |
 | 4. Signing | Done |
 | 5. Agent integration | Done |
-| 6. Desktop application | Done, except mirroring at full speed |
+| 6. Desktop application | Done |
 | 7. Distribution | Ready for a first release. Signing it needs certificates, see [Releasing](releasing.md) |
 
 ## Next
 
 **Phase 7.** The first release, once there are certificates for macOS and Windows, and an npm scope.
 
-**Later.** Mirroring and recording the screen with scrcpy as an optional tool.
+**Later.** Showing the video of scrcpy inside the desktop app, which opens it in a window of its own for now.
 
 ## What has been tested
 
@@ -47,12 +47,15 @@ On macOS and Windows, by CI on every push:
 
 On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
 commands, saving, listing, loading and deleting snapshots, finding and tapping elements, tab completion in zsh, and signing. The
-desktop app was built, started, quit, and recovered from a crash there, but nobody has looked through its pages on a Mac yet.
+desktop app was built, started, quit, and recovered from a crash there, and `install.sh` tried, but nobody has looked through its
+pages on a Mac yet.
 
 Only against simulated tools (`packages/cli/test/integration`):
 
 - Physical devices, including unauthorised and offline ones.
 - Publishing to Google Play. The simulated server follows Google's documentation. Neither a real account nor a real app was used.
+- What `screen record` and `screen mirror` show. The recorder and scrcpy were started, stopped and interrupted for real, but the
+  emulator without hardware acceleration gives neither of them more than one frame.
 - `device connect` and `device pair`, installing split APKs, and choosing among APKs split by architecture.
 
 Not at all:

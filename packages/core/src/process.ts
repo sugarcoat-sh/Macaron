@@ -16,6 +16,8 @@ export interface RunOptions {
   onOutput?: (chunk: string) => void;
   /** The same for stderr. */
   onErrorOutput?: (chunk: string) => void;
+  /** Keeps Ctrl-C in the terminal from reaching it, for a process that is ended in another way. */
+  shielded?: boolean;
 }
 
 export interface RunResult {
@@ -172,6 +174,7 @@ export class NodeProcessRunner implements ProcessRunner {
       cwd: options.cwd,
       env: options.env,
       stdio: ['ignore', 'pipe', 'pipe'],
+      detached: options.shielded,
       windowsHide: true,
     });
     let stderr = '';

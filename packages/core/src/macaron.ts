@@ -17,6 +17,7 @@ import { Play } from './play.ts';
 import { NodeProcessRunner, type ProcessRunner } from './process.ts';
 import { findProject } from './project.ts';
 import { type RunOptions, type RunOutcome, runProject } from './run.ts';
+import { Scrcpy } from './scrcpy.ts';
 import { AndroidSdk } from './sdk.ts';
 import { planSetup, type SetupDependencies, type SetupOptions, setup } from './setup.ts';
 import { Signing } from './signing.ts';
@@ -73,6 +74,7 @@ export class Macaron {
       sdk: this.sdk,
       host,
       bundletool,
+      scrcpy: new Scrcpy(host, this.sdk, runner),
     };
     this.devices = new Devices(context, this.config);
     this.emulators = new Emulators(host, this.config, this.sdk, adb, this.devices, runner);

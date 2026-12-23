@@ -106,6 +106,8 @@ export const METHODS = {
   run: project.run,
   'screen.capture': debug.screenCapture,
   'screen.image': screenImage,
+  'screen.mirror': debug.screenMirror,
+  'screen.record': debug.screenRecord,
   'sdk.info': environment.sdkInfo,
   'sdk.install': environment.sdkInstall,
   'sdk.list': environment.sdkList,

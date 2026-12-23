@@ -1,6 +1,6 @@
 /** The whole frontend, with the real backend and simulated Android tools. Only the native side is replaced. */
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type App, createApp } from 'vue';
@@ -20,9 +20,14 @@ vi.mock('../src/native.ts', () => ({
     const [command = '', ...args] = sdk.command;
     child = spawn(command, [...args, 'rpc', '--stdio'], { env: sdk.env, cwd: sdk.cwd });
     child.stdout.setEncoding('utf8').on('data', (text: string) => onEvent({ type: 'message', text }));
+    child.stdin.on('error', () => {});
     child.once('close', (code) => onEvent({ type: 'exited', code, diagnostics: 'It crashed.' }));
   },
-  sendToBackend: async (message: string) => void child?.stdin.write(message),
+  // Fails if the backend has ended, as the real one does.
+  sendToBackend: (message: string) =>
+    new Promise<void>((resolve, reject) => {
+      child?.stdin.write(message, (error) => (error ? reject(error) : resolve()));
+    }),
   onDrop: async (listener: typeof drop) => {
     drop = listener;
     return () => {};
@@ -130,6 +135,18 @@ describe.skipIf(process.platform === 'win32')('the application', () => {
     await click('Uninstall', inDialog);
     await sees(`Uninstalled ${APP}`);
     expect(sdk.read().devices[0]?.packages).not.toHaveProperty([APP]);
+  });
+
+  it('records the screen until it is told to stop', async () => {
+    await open(new FakeSdk({ devices: [phone()] }));
+    await click('Devices');
+    picked = join(sdk.home, 'demo.mp4');
+    await click('Device actions');
+    await click('Record the screen…');
+    await sees('Recording Acme Fake Phone');
+    await click('Stop: Recording the screen');
+    await sees('Saved demo.mp4');
+    expect(existsSync(picked)).toBe(true);
   });
 
   it('installs what is dropped on the window', async () => {

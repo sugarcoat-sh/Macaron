@@ -9,7 +9,7 @@ import PageLayout from '../components/PageLayout.vue';
 import QueryState from '../components/QueryState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
 import { formatBytes } from '../format.ts';
-import { saveScreenshot } from '../state/actions.ts';
+import { recordScreen, saveScreenshot } from '../state/actions.ts';
 import { call } from '../state/backend.ts';
 import { currentDevice, type Device, devices, followDevices, selectDevice } from '../state/devices.ts';
 import { askText } from '../state/dialogs.ts';
@@ -85,6 +85,13 @@ const actions = computed<MenuItem[]>(() => {
           { target: device.id },
           { title: 'Choosing the device', done: `Commands use ${device.name} now` },
         ),
+    },
+    { label: 'Record the screen…', run: () => void recordScreen(device.id), disabled: !ready },
+    {
+      label: 'Open in scrcpy',
+      run: () =>
+        void perform('screen.mirror', {}, { device: device.id, title: `Showing ${device.name}`, open: true }),
+      disabled: !ready,
     },
     { label: 'Restart', run: () => reboot(device, 'system'), disabled: !ready },
     { label: 'Restart to recovery', run: () => reboot(device, 'recovery'), disabled: !ready },

@@ -1,7 +1,7 @@
 import { stripVTControlCharacters, styleText } from 'node:util';
-import { spinner } from '@clack/prompts';
 import type { MacaronError, ProgressEvent } from '@sugarcoat.sh/macaron-core';
 import type { Plan } from './define.ts';
+import { Spinner } from './spinner.ts';
 
 export interface Streams {
   stdin: NodeJS.ReadStream;
@@ -26,7 +26,7 @@ export interface TerminalOptions {
 export class Terminal {
   readonly streams: Streams;
   readonly #options: TerminalOptions;
-  #spinner: ReturnType<typeof spinner> | undefined;
+  #spinner: Spinner | undefined;
   #lastProgress = '';
   #lastStage = '';
   #lastProgressAt = 0;
@@ -89,10 +89,7 @@ export class Terminal {
     const text = event.percent === null ? event.message : `${event.message} (${event.percent}%)`;
     if (this.streams.stderr.isTTY) {
       if (this.#spinner) this.#spinner.message(text);
-      else {
-        this.#spinner = spinner({ output: this.streams.stderr, withGuide: false });
-        this.#spinner.start(text);
-      }
+      else this.#spinner = new Spinner(this.streams.stderr, text);
       return;
     }
     // Without a terminal, one line per stage, or every few seconds during a long one, keeps CI logs readable.

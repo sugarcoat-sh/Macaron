@@ -1,7 +1,9 @@
 import { resolve } from 'node:path';
 import type { Device, DeviceContext } from './device.ts';
 import { MacaronError } from './errors.ts';
-import type { Screenshot } from './models.ts';
+import type { Recording, Screenshot } from './models.ts';
+import { type RecordOptions, record } from './recording.ts';
+import type { MirrorOptions } from './scrcpy.ts';
 import { writeFileAtomic } from './util.ts';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -77,5 +79,15 @@ export class Screen {
       });
     }
     return { path, width, height, bytes: data.length };
+  }
+
+  /** Records the screen to an MP4 file, replacing any file already there. Without sound. */
+  async record(file: string, options: RecordOptions = {}): Promise<Recording> {
+    return record(this.#device, this.#context, file, options);
+  }
+
+  /** Shows the screen in a window of scrcpy, and returns once that is closed. */
+  async mirror(options: MirrorOptions = {}): Promise<void> {
+    await this.#context.scrcpy.mirror(this.#device, options);
   }
 }

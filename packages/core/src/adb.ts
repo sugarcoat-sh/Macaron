@@ -232,10 +232,15 @@ export class Adb {
     serial: string,
     args: readonly string[],
     signal?: AbortSignal,
+    options: { shielded?: boolean } = {},
   ): AsyncGenerator<string, void, void> {
     await this.#ensureServer(signal);
     const env = await this.#sdk.toolEnvironment();
-    const chunks = this.#runner.stream(await this.#sdk.tool('adb'), ['-s', serial, ...args], { signal, env });
+    const chunks = this.#runner.stream(await this.#sdk.tool('adb'), ['-s', serial, ...args], {
+      ...options,
+      signal,
+      env,
+    });
     try {
       yield* splitLines(chunks);
     } catch (error) {

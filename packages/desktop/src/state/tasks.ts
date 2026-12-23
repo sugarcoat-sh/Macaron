@@ -18,6 +18,8 @@ export interface Task {
   progress: Progress | null;
   startedAt: number;
   cancelling: boolean;
+  /** Ending it early is the normal way to finish it. */
+  open: boolean;
 }
 
 const running = reactive(new Map<number, Task>());
@@ -46,18 +48,20 @@ export interface PerformOptions<T> extends Pick<CallOptions, 'device'> {
   onStart?: (task: number) => void;
   /** The backend does not ask for what is missing, as the user has seen a form with all of it. */
   complete?: boolean;
+  /** It goes on until the user ends it, which keeps what it did. */
+  open?: boolean;
 }
 
 /** Runs something as a task. Resolves to undefined if it failed, was cancelled, or was not confirmed. */
 export async function track<T>(
-  { title, done, onError, onStart, complete }: PerformOptions<T>,
+  { title, done, onError, onStart, complete, open = false }: PerformOptions<T>,
   work: (options: CallOptions) => Promise<T>,
 ): Promise<T | undefined> {
   const id = ++count;
   const controller = new AbortController();
   const { signal } = controller;
   controllers.set(id, controller);
-  running.set(id, { id, title, progress: null, startedAt: Date.now(), cancelling: false });
+  running.set(id, { id, title, progress: null, startedAt: Date.now(), cancelling: false, open });
   onStart?.(id);
   try {
     const result = await work({

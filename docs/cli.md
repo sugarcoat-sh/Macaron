@@ -1705,7 +1705,7 @@ macaron app extract com.example.app --output ./apks
 
 ## screen
 
-Capture the screen.
+Capture, record and mirror the screen.
 
 ### macaron screen capture
 
@@ -1732,6 +1732,57 @@ macaron screen capture
 
 # Choose the name and get the size back
 macaron screen capture home.png --json
+```
+
+### macaron screen record
+
+Record the screen as an MP4 file.
+
+Records until Ctrl-C, or for --duration. Some devices stop after three minutes. There is no sound, and nothing is recorded while nothing moves, so the video can be shorter than expected.
+
+```text
+macaron screen record [file] [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | File to write, replacing it. Defaults to a name with the current time. |
+| `--duration <duration>` | How long to record, such as 30s or 2m. |
+| `--device <device>` | Device to use: alias, id, emulator name or model. |
+
+Errors: `SDK_NOT_FOUND`, `TOOL_NOT_FOUND`, `NO_DEVICES`, `DEVICE_NOT_FOUND`, `MULTIPLE_DEVICES`, `DEVICE_UNAUTHORIZED`, `DEVICE_OFFLINE`, `DEVICE_NOT_READY`, `SCREEN_CAPTURE_FAILED`, `FILE_WRITE_FAILED`, `INVALID_ARGUMENT`.
+
+```bash
+# Record until Ctrl-C
+macaron screen record
+
+# Record in a script
+macaron screen record login.mp4 --duration 20s --json
+```
+
+### macaron screen mirror
+
+Show and use the screen in a window.
+
+Uses scrcpy, which has to be installed. Ends when the window is closed, or with Ctrl-C. Options after -- go to scrcpy.
+
+```text
+macaron screen mirror [scrcpy-option...] [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<scrcpy-option>` | Options passed on to scrcpy, after --. |
+| `--device <device>` | Device to use: alias, id, emulator name or model. |
+
+Errors: `SDK_NOT_FOUND`, `TOOL_NOT_FOUND`, `NO_DEVICES`, `DEVICE_NOT_FOUND`, `MULTIPLE_DEVICES`, `DEVICE_UNAUTHORIZED`, `DEVICE_OFFLINE`, `DEVICE_NOT_READY`, `TOOL_FAILED`.
+
+```bash
+# Open a window with the device
+macaron screen mirror
+
+# Keep the screen of the device itself off
+macaron screen mirror -- --turn-screen-off --stay-awake
 ```
 
 ## ui

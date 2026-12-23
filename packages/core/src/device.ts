@@ -10,6 +10,7 @@ import type { DeviceInfo, DeviceStatus, DeviceSummary } from './models.ts';
 import { Network } from './network.ts';
 import type { OperationOptions } from './progress.ts';
 import { bootStage, waitForBoot } from './readiness.ts';
+import type { Scrcpy } from './scrcpy.ts';
 import { parseScreenSize, Screen } from './screen.ts';
 import type { AndroidSdk } from './sdk.ts';
 import { Ui } from './ui.ts';
@@ -19,6 +20,7 @@ import { sleep, toNumber } from './util.ts';
 export interface DeviceContext {
   adb: Adb;
   bundletool: Bundletool;
+  scrcpy: Scrcpy;
   sdk: AndroidSdk;
   host: Host;
 }

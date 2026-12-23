@@ -104,6 +104,8 @@ macaron ui inspect                              # the texts, buttons and fields 
 macaron ui tap "Sign in"                        # waits for the button, then taps it
 macaron ui tap --id email && macaron input text ada@example.com
 macaron ui wait Welcome --timeout 30s
+macaron screen record login.mp4                 # until Ctrl-C, or for --duration 20s
+macaron screen mirror                           # in a window, with scrcpy if you have it
 ```
 
 ## For scripts and coding agents

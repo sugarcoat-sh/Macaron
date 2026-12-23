@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, X } from '@lucide/vue';
+import { LoaderCircle, Square, X } from '@lucide/vue';
 import { cancelTask, tasks } from '../state/tasks.ts';
 </script>
 
@@ -10,12 +10,12 @@ import { cancelTask, tasks } from '../state/tasks.ts';
       <div class="spread">
         <p class="ellipsis" :title="task.title">{{ task.title }}</p>
         <p class="muted ellipsis" :title="task.progress?.message">
-          {{ task.cancelling ? 'Cancelling…' : (task.progress?.message ?? 'Working…') }}
+          {{ task.cancelling ? (task.open ? 'Finishing…' : 'Cancelling…') : (task.progress?.message ?? 'Working…') }}
         </p>
         <progress v-if="task.progress?.percent != null" :value="task.progress.percent" max="100" />
       </div>
-      <button type="button" class="plain icon" :disabled="task.cancelling" :aria-label="`Cancel: ${task.title}`" @click="cancelTask(id)">
-        <X :size="14" />
+      <button type="button" class="plain icon" :disabled="task.cancelling" :aria-label="`${task.open ? 'Stop' : 'Cancel'}: ${task.title}`" @click="cancelTask(id)">
+        <Square v-if="task.open" :size="12" fill="currentColor" /><X v-else :size="14" />
       </button>
     </li>
   </ul>

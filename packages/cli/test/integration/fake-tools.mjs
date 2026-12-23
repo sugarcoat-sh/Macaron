@@ -40,18 +40,37 @@ const table = () =>
 
 /** Shared storage of the device, played by a directory. */
 const storage = join(sdk, 'sdcard');
-const local = (path) => path.replace(/^\/sdcard(?=\/|$)/, storage);
+const temporary = join(sdk, 'tmp');
+const local = (path) =>
+  path.replace(/^\/sdcard(?=\/|$)/, storage).replace(/^\/data\/local\/tmp(?=\/|$)/, temporary);
+
+/** An MP4 file as far as Macaron reads it: 2.5 seconds, with the index last. */
+function video(complete = true) {
+  const box = (type, ...parts) => {
+    const body = Buffer.concat([Buffer.from(type), ...parts]);
+    const size = Buffer.alloc(4);
+    size.writeUInt32BE(body.length + 4);
+    return Buffer.concat([size, body]);
+  };
+  const header = Buffer.alloc(100);
+  header.writeUInt32BE(1000, 12);
+  header.writeUInt32BE(2500, 16);
+  const index = complete ? [box('moov', box('mvhd', header))] : [];
+  return Buffer.concat([box('ftyp', Buffer.from('mp42')), box('mdat', Buffer.alloc(500)), ...index]);
+}
 
 async function shell(device, line) {
   // Commands on files run for real, in a directory of their own.
   if (/^(?:stat|find|mv|rm|mkdir|\[) /.test(line)) {
-    if (!line.includes('/sdcard')) die('rm: Permission denied');
-    const result = spawnSync('sh', ['-c', line.replaceAll('/sdcard', storage)], {
+    if (!/\/sdcard|\/data\/local\/tmp/.test(line)) die('rm: Permission denied');
+    const command = line.replaceAll('/sdcard', storage).replaceAll('/data/local/tmp', temporary);
+    const result = spawnSync('sh', ['-c', command], {
       encoding: 'utf8',
       env: { ...process.env, LC_ALL: 'C' },
     });
-    process.stdout.write(result.stdout.replaceAll(storage, '/sdcard'));
-    process.stderr.write(result.stderr.replaceAll(storage, '/sdcard'));
+    const remote = (text) => text.replaceAll(storage, '/sdcard').replaceAll(temporary, '/data/local/tmp');
+    process.stdout.write(remote(result.stdout));
+    process.stderr.write(remote(result.stderr));
     process.exit(result.status);
   }
   const packages = Object.keys(device.packages ?? {});
@@ -94,6 +113,36 @@ async function shell(device, line) {
   if (line.startsWith('am start'))
     return say('Starting: Intent\nStatus: ok\nLaunchState: COLD\nTotalTime: 120\nComplete');
   if (line.startsWith('input ')) return;
+  if (line.startsWith('screenrecord --help')) {
+    const limit = device.recorder === 'old' ? '' : ' Set to 0\n    to remove the time limit.';
+    return say(`Options:\n--time-limit TIME\n    Set the maximum recording time, in seconds.${limit}`);
+  }
+  const recording = /exec screenrecord --time-limit (\d+) (\S+)/.exec(line);
+  if (recording) {
+    say(process.pid);
+    if (device.recorder === 'fails') {
+      say('ERROR: unable to create video/avc codec instance');
+      process.exit(1);
+    }
+    const finish = () => {
+      if (device.recorder === 'slow') process.exit(0);
+      mkdirSync(temporary, { recursive: true });
+      writeFileSync(local(recording[2]), video(device.recorder !== 'incomplete'));
+      process.exit(0);
+    };
+    process.on('SIGINT', finish);
+    // Seconds are shorter here.
+    await sleep(Number(recording[1]) * 10 || 60_000);
+    return finish();
+  }
+  const signalled = /^kill -(INT|0) (\d+)/.exec(line);
+  if (signalled) {
+    try {
+      process.kill(Number(signalled[2]), signalled[1] === '0' ? 0 : 'SIGINT');
+      if (signalled[1] === '0') say('running');
+    } catch {}
+    return;
+  }
   if (line.includes('uiautomator dump')) {
     // One screen for each time it is asked, and the last from then on.
     const asked = readFileSync(join(sdk, 'calls.log'), 'utf8').split('uiautomator dump').length - 1;
@@ -330,4 +379,14 @@ async function gradlew() {
 }
 
 if (!existsSync(statePath)) die('state.json is missing');
-await { adb, emulator, avdmanager, android, gradlew }[tool]();
+/** Writes down which adb it was told to use. */
+function scrcpy() {
+  writeFileSync(join(sdk, 'scrcpy-adb.txt'), process.env.ADB ?? '');
+  if (args.includes('--fail')) {
+    say('INFO: starting');
+    die('ERROR: Could not find any ADB device');
+  }
+  return sleep(args.includes('--stay') ? 60_000 : 0);
+}
+
+await { adb, emulator, avdmanager, android, gradlew, scrcpy }[tool]();

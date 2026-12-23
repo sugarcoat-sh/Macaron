@@ -20,6 +20,11 @@ names the other one, which is often from a package manager, or part of another t
 **Without a cable**, on Android 11 or newer: `macaron device pair`, then `macaron device connect`. The phone shows a different port for
 each.
 
+**`macaron screen mirror` needs scrcpy.** `brew install scrcpy` on macOS, `winget install --exact Genymobile.scrcpy` on Windows, and on
+Linux as [its guide](https://github.com/Genymobile/scrcpy/blob/master/doc/linux.md) says. Taking screenshots and recording work without it.
+
+**A recording is shorter than expected.** Android only records frames in which something changes.
+
 ## Emulators
 
 See [Slow, or not starting](emulators.md#slow-or-not-starting).

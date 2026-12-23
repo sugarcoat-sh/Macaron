@@ -17,6 +17,8 @@ emulator that has started keeps running.
 
 - **Devices** shows the screen of the device. Click to tap, drag to swipe, and hold for a long press. It is made of screenshots, a few per
   second, so it is for looking and trying rather than for watching videos.
+  The menu next to it records a video, and opens the device in [scrcpy](https://github.com/Genymobile/scrcpy), which is as fast as the
+  device itself, if that is installed.
 - **Logs** keeps the last 50,000 entries. In the search field, `tag:Name` looks at the tag, and `-word` leaves out entries. Choosing an app
   follows it across restarts.
 - **Builds** remembers the projects you add. Compile errors and failed tests are listed, and the complete output of Gradle is a click away.

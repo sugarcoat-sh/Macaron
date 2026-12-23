@@ -31,6 +31,7 @@ export interface FakeDevice {
   packages?: Record<string, { uid: number }>;
   installFailure?: string;
   screen?: 'truncated';
+  recorder?: 'old' | 'slow' | 'fails' | 'incomplete';
   /** What uiautomator prints, one after another. */
   ui?: string[];
   logcat?: 'dies';
@@ -87,8 +88,9 @@ export class FakeSdk {
       emulator: 'emulator/emulator',
       avdmanager: 'cmdline-tools/latest/bin/avdmanager',
       android: 'cmdline-tools/latest/bin/android',
+      scrcpy: 'other/scrcpy',
     };
-    for (const name of options.tools ?? Object.keys(paths)) {
+    for (const name of options.tools ?? Object.keys(paths).filter((name) => name !== 'scrcpy')) {
       const file = join(this.sdk, paths[name] ?? name);
       mkdirSync(join(file, '..'), { recursive: true });
       writeFileSync(file, `#!/bin/sh\nexec '${process.execPath}' '${TOOLS}' '${this.sdk}' ${name} "$@"\n`);

@@ -1,6 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { lockOwner } from '../../../core/src/lock.ts';
 import { APP, FakeSdk, IMAGE, phone } from './fake-sdk.ts';
 
@@ -620,5 +621,106 @@ suite('conventions', () => {
     const { json, exitCode } = await sdk.run(['device', 'wait', '--timeout', '500ms', '--json']);
     expect(json).toEqual(failure('DEVICE_WAIT_TIMEOUT'));
     expect(exitCode).toBe(5);
+  });
+});
+
+suite('recording and mirroring', () => {
+  it('records for a while, and leaves nothing on the device', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { json } = await sdk.run(['screen', 'record', 'out/login.mp4', '--duration', '20s', '--json']);
+    const path = join(sdk.home, 'out/login.mp4');
+    expect(json).toMatchObject({ success: true, recording: { path, durationMs: 2500 } });
+    expect(readdirSync(join(sdk.home, 'out'))).toEqual(['login.mp4']);
+    expect(readdirSync(join(sdk.sdk, 'tmp'))).toEqual([]);
+    expect(sdk.calls('adb').flat().join('\n')).toContain('--time-limit 20 ');
+  });
+
+  it.each(['SIGINT', 'timeout'])('keeps what was recorded until %s', async (reason) => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const args = [
+      'screen',
+      'record',
+      'a.mp4',
+      '--json',
+      ...(reason === 'timeout' ? ['--timeout', '3s'] : []),
+    ];
+    const { child, done } = sdk.spawn(args);
+    const recording = () => sdk.calls('adb').some((call) => call.join(' ').includes('--time-limit 0 '));
+    if (reason === 'SIGINT') {
+      await vi.waitFor(() => expect(recording()).toBe(true), 10_000);
+      child.kill('SIGINT');
+    }
+    const { json, exitCode } = await done;
+    expect(json).toMatchObject({ success: true, recording: { durationMs: 2500 } });
+    expect(exitCode).toBe(0);
+  });
+
+  // `script` runs a command in a terminal, and has other options elsewhere.
+  it.skipIf(process.platform !== 'linux')('finishes when Ctrl-C is pressed in a terminal', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const command = `exec ${[...sdk.command, 'screen', 'record', 'a.mp4'].map((part) => `'${part}'`).join(' ')}`;
+    const child = spawn('script', ['--quiet', '--return', '--command', command, '/dev/null'], {
+      cwd: sdk.home,
+      env: { ...sdk.env, TERM: 'xterm', SHELL: '/bin/sh' },
+    });
+    let output = '';
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+    });
+    const exitCode = new Promise((resolve) => child.once('close', resolve));
+    await vi.waitFor(() => expect(output).toContain('Recording Acme Fake Phone'), 10_000);
+    child.stdin.write('\u0003');
+    expect(await exitCode).toBe(0);
+    expect(output).toContain('Saved ');
+    expect(existsSync(join(sdk.home, 'a.mp4'))).toBe(true);
+    // The cursor is back.
+    expect(output.lastIndexOf('\u001b[?25h')).toBeGreaterThan(output.lastIndexOf('\u001b[?25l'));
+  });
+
+  it('explains why it could not record', async () => {
+    for (const [recorder, args, code, message] of [
+      ['fails', [], 'SCREEN_CAPTURE_FAILED', 'unable to create video/avc codec'],
+      ['incomplete', ['--duration', '1s'], 'SCREEN_CAPTURE_FAILED', 'incomplete'],
+      ['slow', ['--duration', '1s'], 'SCREEN_CAPTURE_FAILED', 'before there was anything'],
+      ['old', ['--duration', '4m'], 'INVALID_ARGUMENT', 'three minutes'],
+      ['old', ['--duration', 'soon'], 'INVALID_ARGUMENT', 'not a valid duration'],
+      ['old', ['sdk'], 'FILE_WRITE_FAILED', 'It is a directory'],
+    ] as const) {
+      const sdk = new FakeSdk({ devices: [phone({ recorder })] });
+      const { json } = await sdk.run([
+        'screen',
+        'record',
+        ...(args[0] === 'sdk' ? [] : ['a.mp4']),
+        ...args,
+        '--json',
+      ]);
+      expect(json).toMatchObject({ error: { code, message: expect.stringContaining(message) } });
+      expect(readdirSync(sdk.home).filter((name) => /a\.mp4|^\.macaron/.test(name))).toEqual([]);
+    }
+  });
+
+  it('mirrors with scrcpy, using the same ADB', async () => {
+    const without = new FakeSdk({ devices: [phone()] });
+    const missing = await without.run(['screen', 'mirror', '--json'], { PATH: '/usr/bin:/bin' });
+    expect(missing).toMatchObject({ json: failure('TOOL_NOT_FOUND'), exitCode: 3 });
+
+    const sdk = new FakeSdk({ devices: [phone()] }, { tools: ['adb', 'scrcpy'] });
+    const env = { PATH: `${join(sdk.sdk, 'other')}:${process.env.PATH}` };
+    const { json } = await sdk.run(['screen', 'mirror', '--json', '--', '--max-size=1024'], env);
+    expect(json).toEqual({ success: true, device: 'PHONE1' });
+    expect(sdk.calls('scrcpy')).toEqual([
+      ['--serial=PHONE1', expect.stringMatching(/^--window-title=/), '--max-size=1024'],
+    ]);
+    expect(readFileSync(join(sdk.sdk, 'scrcpy-adb.txt'), 'utf8')).toBe(join(sdk.sdk, 'platform-tools/adb'));
+
+    const failed = await sdk.run(['screen', 'mirror', '--json', '--', '--fail'], env);
+    expect(failed.json).toMatchObject({
+      error: { code: 'TOOL_FAILED', message: expect.stringContaining('Could not find any ADB device') },
+    });
+
+    const { child, done } = sdk.spawn(['screen', 'mirror', '--json', '--', '--stay'], env);
+    await vi.waitFor(() => expect(sdk.calls('scrcpy')).toHaveLength(3), 10_000);
+    child.kill('SIGINT');
+    expect(await done).toMatchObject({ exitCode: 0, json: { success: true } });
   });
 });

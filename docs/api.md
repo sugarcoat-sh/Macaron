@@ -47,6 +47,7 @@ await device.apps.info('com.example.app');
 
 const { entries } = await device.logs.list({ app: 'com.example.app', since: 60_000, limit: 100 });
 const { data, width, height } = await device.screen.screenshot(); // PNG as a Buffer
+await device.screen.record('login.mp4', { duration: 20_000 }); // or pass an AbortSignal as `until`
 
 await device.input.tap(540, 1200);
 await device.input.text('hello world');

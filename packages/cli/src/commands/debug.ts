@@ -7,6 +7,7 @@ import {
   logEntrySchema,
   MacaronError,
   parseDuration,
+  recordingSchema,
   screenshotSchema,
 } from '@sugarcoat.sh/macaron-core';
 import { z } from 'zod';
@@ -145,19 +146,24 @@ function filters(input: {
   search?: string;
   since?: string;
 }) {
-  const since = input.since === undefined ? undefined : parseDuration(input.since);
-  if (input.since !== undefined && since === undefined) {
-    throw new MacaronError('INVALID_ARGUMENT', `"${input.since}" is not a valid duration.`, {
-      suggestion: 'Use a number with a unit, such as 30s, 10m or 2h.',
-    });
-  }
-  return { app: input.app, level: input.level, tag: input.tag, pid: input.pid, search: input.search, since };
+  const { app, level, tag, pid, search, since } = input;
+  return { app, level, tag, pid, search, since: readDuration(since) };
 }
 
-function defaultScreenshotName(): string {
+function readDuration(text: string | undefined): number | undefined {
+  if (text === undefined) return undefined;
+  const duration = parseDuration(text);
+  if (duration !== undefined) return duration;
+  throw new MacaronError('INVALID_ARGUMENT', `"${text}" is not a valid duration.`, {
+    suggestion: 'Use a number with a unit, such as 30s, 10m or 2h.',
+  });
+}
+
+/** Named after the current time. */
+function defaultName(kind: string, extension: string): string {
   const now = new Date();
   const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString();
-  return `screenshot-${local.slice(0, 19).replace('T', '-').replaceAll(':', '')}.png`;
+  return `${kind}-${local.slice(0, 19).replace('T', '-').replaceAll(':', '')}.${extension}`;
 }
 
 export const screenCapture = defineCommand({
@@ -185,12 +191,85 @@ export const screenCapture = defineCommand({
   run: async (context, { file }) => {
     const device = await context.device();
     return {
-      screenshot: await device.screen.capture(file ?? defaultScreenshotName(), { signal: context.signal }),
+      screenshot: await device.screen.capture(file ?? defaultName('screenshot', 'png'), {
+        signal: context.signal,
+      }),
       device: device.id,
     };
   },
   render: ({ terminal }, { screenshot }) =>
     terminal.success(`Saved ${screenshot.path} (${screenshot.width}x${screenshot.height})`),
+});
+
+export const screenRecord = defineCommand({
+  path: ['screen', 'record'],
+  summary: 'Record the screen as an MP4 file.',
+  description:
+    'Records until Ctrl-C, or for --duration. Some devices stop after three minutes. There is no sound, and nothing is recorded ' +
+    'while nothing moves, so the video can be shorter than expected.',
+  input: z.object({
+    file: z
+      .string()
+      .optional()
+      .describe('File to write, replacing it. Defaults to a name with the current time.'),
+    duration: z
+      .string()
+      .optional()
+      .describe('How long to record, such as 30s or 2m.')
+      .meta({ placeholder: 'duration' }),
+  }),
+  positionals: ['file'],
+  output: z.object({ recording: recordingSchema, device: z.string() }),
+  usesDevice: true,
+  errors: [...DEVICE_ERRORS, 'SCREEN_CAPTURE_FAILED', 'FILE_WRITE_FAILED', 'INVALID_ARGUMENT'],
+  examples: [
+    { command: 'macaron screen record', description: 'Record until Ctrl-C' },
+    { command: 'macaron screen record login.mp4 --duration 20s --json', description: 'Record in a script' },
+  ],
+  run: async (context, { file, duration }) => {
+    const device = await context.device();
+    const recording = await device.screen.record(file ?? defaultName('recording', 'mp4'), {
+      duration: readDuration(duration),
+      until: context.signal,
+      onProgress: context.onProgress,
+    });
+    return { recording, device: device.id };
+  },
+  render: ({ terminal }, { recording }) =>
+    terminal.success(`Saved ${recording.path} (${(recording.durationMs / 1000).toFixed(1)} s)`),
+});
+
+export const screenMirror = defineCommand({
+  path: ['screen', 'mirror'],
+  summary: 'Show and use the screen in a window.',
+  description:
+    'Uses scrcpy, which has to be installed. Ends when the window is closed, or with Ctrl-C. Options after -- go to scrcpy.',
+  input: z.object({
+    scrcpyArgs: z
+      .array(z.string())
+      .optional()
+      .describe('Options passed on to scrcpy, after --.')
+      .meta({ placeholder: 'scrcpy-option' }),
+  }),
+  positionals: ['scrcpyArgs'],
+  output: z.object({ device: z.string() }),
+  usesDevice: true,
+  errors: [...DEVICE_ERRORS, 'TOOL_FAILED'],
+  examples: [
+    { command: 'macaron screen mirror', description: 'Open a window with the device' },
+    {
+      command: 'macaron screen mirror -- --turn-screen-off --stay-awake',
+      description: 'Keep the screen of the device itself off',
+    },
+  ],
+  run: async ({ device, signal, onProgress }, { scrcpyArgs }) => {
+    const target = await device();
+    await target.screen.mirror({ scrcpyArgs, signal, onProgress }).catch((error) => {
+      // Ctrl-C is a way to close the window.
+      if (!(error instanceof MacaronError && error.code === 'OPERATION_CANCELLED')) throw error;
+    });
+    return { device: target.id };
+  },
 });
 
 const coordinate = (description: string) => z.number().int().nonnegative().describe(description);

@@ -80,7 +80,8 @@ main() {
   download "$url/$archive" "$temporary/$archive" || fail "Could not download $url/$archive"
   download "$url/SHA256SUMS" "$temporary/SHA256SUMS" || fail "Could not download $url/SHA256SUMS"
   expected=$(awk -v name="$archive" '$2 == name || $2 == "*" name { print $1 }' "$temporary/SHA256SUMS")
-  if [ -z "$expected" ] || [ "$(checksum "$temporary/$archive")" != "$expected" ]; then
+  [ -n "$expected" ] || fail "SHA256SUMS does not list $archive. Nothing was installed."
+  if [ "$(checksum "$temporary/$archive")" != "$expected" ]; then
     fail "The checksum of $archive does not match. Nothing was installed."
   fi
 
