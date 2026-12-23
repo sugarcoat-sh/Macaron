@@ -2,7 +2,7 @@
  * Drives the packaged desktop application as a user would, with the backend that comes with it and simulated Android tools.
  * Needs a Debian package, WebKitWebDriver (package webkit2gtk-driver) and a display, such as the one of xvfb-run.
  *
- *   xvfb-run node scripts/e2e-desktop.ts packages/desktop/src-tauri/target/release/bundle/deb/Macaron_0.1.0_amd64.deb
+ *   xvfb-run node scripts/e2e-desktop.ts packages/desktop/src-tauri/target/release/bundle/deb/Macaron_0.0.1_amd64.deb
  */
 import { execFileSync, spawn } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';

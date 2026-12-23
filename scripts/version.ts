@@ -12,6 +12,8 @@ const CLI = '@sugarcoat.sh/macaron';
 const packages = ['core', 'cli', 'desktop'].map((name) => join(root, `packages/${name}/package.json`));
 const cargo = join(root, 'packages/desktop/src-tauri/Cargo.toml');
 const CARGO_VERSION = /^version = "(.*)"$/m;
+const constant = join(root, 'packages/cli/src/version.ts');
+const CONSTANT_VERSION = /^export const VERSION = '(.*)';$/m;
 
 const [first = '', second = ''] = process.argv.slice(2);
 const check = first === '--check';
@@ -33,6 +35,8 @@ if (check) {
   });
   const crate = CARGO_VERSION.exec(readFileSync(cargo, 'utf8'))?.[1];
   if (crate !== version) wrong.push(['Cargo.toml', crate]);
+  const printed = CONSTANT_VERSION.exec(readFileSync(constant, 'utf8'))?.[1];
+  if (printed !== version) wrong.push(['version.ts', printed]);
   if (wrong.length > 0) {
     console.error(`Not ${version}:\n${wrong.map(([name, value]) => `  ${name}: ${value}`).join('\n')}`);
     process.exit(1);
@@ -46,6 +50,10 @@ if (check) {
     writeFileSync(file, text);
   }
   writeFileSync(cargo, readFileSync(cargo, 'utf8').replace(CARGO_VERSION, `version = "${version}"`));
+  writeFileSync(
+    constant,
+    readFileSync(constant, 'utf8').replace(CONSTANT_VERSION, `export const VERSION = '${version}';`),
+  );
   // Updates the lock files, and nothing else in them.
   const options = { cwd: root, stdio: 'inherit' } as const;
   execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts'], {

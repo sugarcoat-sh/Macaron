@@ -21,14 +21,14 @@ jobs:
         with: { distribution: temurin, java-version: 21 }
       - run: curl -fsSL https://raw.githubusercontent.com/sugarcoat-sh/Macaron/main/scripts/install.sh | sh
         env:
-          MACARON_VERSION: 0.1.0 # the same one each time
+          MACARON_VERSION: 0.0.1 # the same one each time
       - run: echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: macaron doctor --strict
       - run: macaron test
       - run: macaron build --release --format aab
 ```
 
-This works once [version 0.1.0 is released](getting-started.md#install).
+This works once [version 0.0.1 is released](getting-started.md#install).
 
 ## On an emulator
 
