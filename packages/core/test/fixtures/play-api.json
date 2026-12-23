@@ -1,0 +1,99 @@
+{
+  "revision": "20261216",
+  "schemas": {
+    "Track": {
+      "properties": {
+        "releases": {
+          "items": {
+            "$ref": "TrackRelease"
+          },
+          "type": "array"
+        },
+        "track": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "TrackRelease": {
+      "type": "object",
+      "properties": {
+        "userFraction": {
+          "type": "number",
+          "format": "double"
+        },
+        "releaseNotes": {
+          "type": "array",
+          "items": {
+            "$ref": "LocalizedText"
+          }
+        },
+        "inAppUpdatePriority": {
+          "type": "integer",
+          "format": "int32"
+        },
+        "versionCodes": {
+          "items": {
+            "type": "string",
+            "format": "int64"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "countryTargeting": {
+          "$ref": "CountryTargeting"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "statusUnspecified",
+            "draft",
+            "inProgress",
+            "halted",
+            "completed"
+          ]
+        }
+      }
+    },
+    "LocalizedText": {
+      "properties": {
+        "text": {
+          "type": "string"
+        },
+        "language": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "CountryTargeting": {
+      "properties": {
+        "includeRestOfWorld": {
+          "type": "boolean"
+        },
+        "countries": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    }
+  },
+  "commitParameters": [
+    "changesInReviewBehavior",
+    "changesNotSentForReview"
+  ],
+  "behaviours": [
+    "CHANGES_IN_REVIEW_BEHAVIOR_TYPE_UNSPECIFIED",
+    "CANCEL_IN_REVIEW_AND_SUBMIT",
+    "ERROR_IF_IN_REVIEW"
+  ],
+  "uploads": {
+    "bundles": "/resumable/upload/androidpublisher/v3/applications/{packageName}/edits/{editId}/bundles",
+    "apks": "/resumable/upload/androidpublisher/v3/applications/{packageName}/edits/{editId}/apks"
+  }
+}

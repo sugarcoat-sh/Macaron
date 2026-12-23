@@ -7,6 +7,7 @@ export const PERMISSIONS = {
   shell: 'run any command on a device',
   licenses: 'install SDK packages, for which you accept the Android SDK licence agreement',
   signing: 'sign with keys other than the debug key',
+  publishing: 'release apps to users through Google Play',
 } as const;
 
 export type Permission = keyof typeof PERMISSIONS;

@@ -1,4 +1,5 @@
 export type { InstallOptions, InstallResult } from './apps.ts';
+export type { ArtifactIdentity, Artifacts } from './artifacts.ts';
 export {
   CONFIG_KEYS,
   type Config,
@@ -41,6 +42,7 @@ export type { LogOptions, LogStreamOptions } from './logs.ts';
 export { Macaron, type MacaronOptions } from './macaron.ts';
 export * from './models.ts';
 export type { Endpoint } from './network.ts';
+export type { Play, PromoteOptions, PublishOptions, ReleaseOptions } from './play.ts';
 export type { OperationOptions } from './progress.ts';
 export type { RunOptions, RunOutcome } from './run.ts';
 export {

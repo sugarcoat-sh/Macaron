@@ -37,7 +37,7 @@ macaron build --release --format aab
 macaron sign app/build/outputs/bundle/release/app-release.aab --key upload
 ```
 
-The first bundle you upload registers the key. If you lose it, create another, write its public certificate to a file with
+Then [publish it](publishing.md). The first bundle you upload registers the key. If you lose it, create another, write its public certificate to a file with
 `macaron key export upload upload_certificate.pem`, and request a reset of the upload key in the Play Console, under
 **App integrity**.
 

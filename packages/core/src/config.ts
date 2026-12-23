@@ -52,6 +52,17 @@ export const configSchema = z.looseObject({
         .describe('Name of the key to sign with. Never a password, nor the key itself.'),
     })
     .optional(),
+  play: z
+    .looseObject({
+      credentials: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          'JSON key file of the service account that publishes to Google Play. Keep that file out of the project.',
+        ),
+    })
+    .optional(),
   aliases: z
     .record(z.string().regex(ALIAS_PATTERN), z.string().min(1))
     .optional()
@@ -70,6 +81,7 @@ export const CONFIG_KEYS = [
   'project.module',
   'build.variant',
   'signing.key',
+  'play.credentials',
 ] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
@@ -94,9 +106,15 @@ const ENVIRONMENT: Record<ConfigKey, readonly string[]> = {
   'project.module': [],
   'build.variant': [],
   'signing.key': ['MACARON_KEY'],
+  'play.credentials': ['MACARON_PLAY_CREDENTIALS', 'GOOGLE_APPLICATION_CREDENTIALS'],
 };
 
-const PATH_KEYS: ReadonlySet<string> = new Set(['sdk.path', 'java.home', 'project.directory']);
+const PATH_KEYS: ReadonlySet<string> = new Set([
+  'sdk.path',
+  'java.home',
+  'project.directory',
+  'play.credentials',
+]);
 const NUMBER_KEYS: ReadonlySet<string> = new Set(['emulator.apiLevel']);
 
 interface LoadedFile {

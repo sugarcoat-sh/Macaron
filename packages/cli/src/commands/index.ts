@@ -10,6 +10,7 @@ import * as mcp from './mcp.ts';
 import * as meta from './meta.ts';
 import * as network from './network.ts';
 import * as project from './project.ts';
+import * as publishing from './publish.ts';
 import * as rpc from './rpc.ts';
 import * as signing from './signing.ts';
 import * as ui from './ui.ts';
@@ -41,6 +42,10 @@ export const COMMANDS: readonly AnyCommand[] = [
   project.test,
   project.clean,
   project.projectInfo,
+  publishing.publish,
+  publishing.publishStatus,
+  publishing.publishPromote,
+  publishing.publishRollout,
   signing.sign,
   signing.signInfo,
   signing.signVerify,

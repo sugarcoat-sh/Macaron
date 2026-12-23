@@ -13,6 +13,7 @@ import * as file from './commands/files.ts';
 import { PERMISSIONS, type Permission } from './commands/mcp.ts';
 import * as network from './commands/network.ts';
 import * as project from './commands/project.ts';
+import * as publishing from './commands/publish.ts';
 import * as signing from './commands/signing.ts';
 import * as ui from './commands/ui.ts';
 import { createContext } from './context.ts';
@@ -183,6 +184,9 @@ export const TOOLS: readonly Tool[] = [
   { command: signing.keyList },
   { command: signing.sign, prepare: prepareSigning },
   { command: signing.signInfo },
+  ...[publishing.publish, publishing.publishStatus, publishing.publishPromote, publishing.publishRollout].map(
+    (command): Tool => ({ command, needs: 'publishing' }),
+  ),
 ];
 
 export const toolName = (tool: Tool): string => tool.command.path.join('_');
@@ -303,7 +307,7 @@ export function createServer(
         annotations: {
           readOnlyHint: command.plan === undefined && !command.passThrough,
           destructiveHint: command.destructive ?? command.passThrough ?? false,
-          openWorldHint: false,
+          openWorldHint: tool.needs === 'publishing',
         },
       },
       async (input: Input, request: ServerContext) => {

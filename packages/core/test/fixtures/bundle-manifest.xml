@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" android:compileSdkVersion="36" android:compileSdkVersionCodename="16" android:versionCode="3" android:versionName="1.2.0" package="sh.sugarcoat.macaron.gradlefixture.free" platformBuildVersionCode="36" platformBuildVersionName="16">
+      
+  <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="36"/>
+      
+  <application android:debuggable="true" android:extractNativeLibs="false" android:label="Macaron Gradle fixture" android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+            
+    <activity android:exported="true" android:name="sh.sugarcoat.macaron.gradlefixture.MainActivity">
+                  
+      <intent-filter>
+                        
+        <action android:name="android.intent.action.MAIN"/>
+                        
+        <category android:name="android.intent.category.LAUNCHER"/>
+                    
+      </intent-filter>
+              
+    </activity>
+        
+  </application>
+  
+</manifest>

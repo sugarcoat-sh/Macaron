@@ -13,3 +13,7 @@ api.adoptium.net.
 throwaway keys. In the `tampered` ones a file was changed after signing, and in `jarsigner-added.txt` one was added.
 
 `ui-settings.xml` is the main screen of the Settings app on an `android-35;default;x86_64` emulator.
+
+`bundle-manifest.xml` is what bundletool 1.18.3 prints for an App Bundle of `e2e/gradle-app`. `play-api.json` holds the parts
+of the Android Publisher API's discovery document that `play.ts` relies on. No answers of Google Play itself were captured:
+the server in `play.test.ts` is written after the documentation.

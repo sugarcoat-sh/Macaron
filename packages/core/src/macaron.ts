@@ -1,4 +1,5 @@
 import { Adb } from './adb.ts';
+import { Artifacts } from './artifacts.ts';
 import { Bundletool } from './bundletool.ts';
 import { Config, type ConfigOverrides } from './config.ts';
 import { Credentials } from './credentials.ts';
@@ -12,6 +13,7 @@ import { currentHost, type Host } from './host.ts';
 import { Java } from './java.ts';
 import { Keys } from './keys.ts';
 import type { DoctorReport, SetupStep } from './models.ts';
+import { Play } from './play.ts';
 import { NodeProcessRunner, type ProcessRunner } from './process.ts';
 import { findProject } from './project.ts';
 import { type RunOptions, type RunOutcome, runProject } from './run.ts';
@@ -45,6 +47,8 @@ export class Macaron {
   readonly emulators: Emulators;
   readonly keys: Keys;
   readonly signing: Signing;
+  readonly artifacts: Artifacts;
+  readonly play: Play;
   readonly #host: Host;
   readonly #runner: ProcessRunner;
 
@@ -63,16 +67,19 @@ export class Macaron {
     this.java = new Java(host, this.config, runner, fetcher);
     this.sdk = new AndroidSdk(host, this.config, this.java, runner, fetcher);
     const adb = new Adb(this.sdk, runner);
+    const bundletool = new Bundletool(host, this.java, this.sdk, runner, fetcher);
     const context: DeviceContext = {
       adb,
       sdk: this.sdk,
       host,
-      bundletool: new Bundletool(host, this.java, this.sdk, runner, fetcher),
+      bundletool,
     };
     this.devices = new Devices(context, this.config);
     this.emulators = new Emulators(host, this.config, this.sdk, adb, this.devices, runner);
     this.keys = new Keys(host, this.config, this.java, runner, new Credentials(host, runner));
     this.signing = new Signing(host, this.java, this.sdk, runner, this.keys);
+    this.artifacts = new Artifacts(host, this.sdk, bundletool);
+    this.play = new Play(host, this.config, this.artifacts, this.signing, fetcher);
   }
 
   /**

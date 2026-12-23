@@ -97,6 +97,11 @@ The same information is available as JSON from `macaron schema`, and as text fro
 | `ALREADY_SIGNED` | 2 |
 | `SIGNATURE_INVALID` | 1 |
 | `SIGNING_FAILED` | 1 |
+| `PLAY_CREDENTIALS_REQUIRED` | 2 |
+| `PLAY_CREDENTIALS_INVALID` | 2 |
+| `PLAY_REQUEST_FAILED` | 1 |
+| `RELEASE_NOT_FOUND` | 4 |
+| `ROLLOUT_ACTIVE` | 4 |
 | `PERMISSION_DENIED` | 1 |
 | `NOT_ALLOWED` | 2 |
 | `PORT_RULE_NOT_FOUND` | 4 |
@@ -288,6 +293,42 @@ Supports `--dry-run`. Errors: `PROJECT_NOT_FOUND`, `PROJECT_AMBIGUOUS`, `GRADLE_
 macaron clean
 ```
 
+### macaron publish
+
+Release an app on Google Play.
+
+Uploads a signed App Bundle and releases it, to internal testers unless another track is named. Either all of it happens or nothing. It fails rather than ending a rollout, a draft or a review that is going on. Needs a service account, as described in docs/publishing.md. The first release of an app has to be made in the Play Console.
+
+```text
+macaron publish <file> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<file>` | A signed .aab file, or an .apk for older apps. |
+| `--track <track>` | internal, alpha (closed testing), beta (open testing), production, or the name of another closed track. Default: `internal`. |
+| `--rollout <percent>` | Percentage of users who get it. Default: everybody. |
+| `--notes <text>` | What is new, in the language of --language. |
+| `--language <code>` | Language of --notes. Default: `en-US`. |
+| `--notes-dir <directory>` | Directory with what is new in several languages, in files such as en-US.txt. |
+| `--draft` | Only prepare the release, to be finished in the Play Console. |
+| `--replace` | Take the place of a rollout or draft that is on the track already. |
+| `--validate-only` | Have Google check everything, but release nothing. |
+| `--hold-review` | Do not send the changes for review. That is then up to you, in the Play Console. |
+
+Asks for confirmation. Pass `--yes` to skip it. Supports `--dry-run`. Errors: `PLAY_CREDENTIALS_REQUIRED`, `PLAY_CREDENTIALS_INVALID`, `PLAY_REQUEST_FAILED`, `CONFIRMATION_REQUIRED`, `RELEASE_NOT_FOUND`, `FILE_NOT_FOUND`, `UNSUPPORTED_ARTIFACT`, `SIGNATURE_INVALID`, `ROLLOUT_ACTIVE`, `SDK_NOT_FOUND`, `JAVA_NOT_FOUND`, `TOOL_NOT_FOUND`, `DOWNLOAD_FAILED`.
+
+```bash
+# Release to internal testers
+macaron publish app-release-signed.aab --notes "Faster start"
+
+# Check a release in CI
+macaron publish app-release-signed.aab --validate-only --yes
+
+# Release to 10% of all users
+macaron publish app-release-signed.aab --track production --rollout 10 --notes-dir notes
+```
+
 ### macaron sign
 
 Sign an APK or App Bundle.
@@ -364,7 +405,7 @@ macaron logs --since 1h --output app.log
 
 Let a coding agent use Macaron, through the Model Context Protocol.
 
-Coding agents start this themselves and talk to it through stdin and stdout, so add it to the configuration of yours. They cannot do everything unless you allow it: "destructive" lets them delete apps, their data, files, emulators and SDK packages, "shell" lets them run any command on a device, "licenses" lets them install SDK packages, for which you accept the Android SDK licence agreement, "signing" lets them sign with keys other than the debug key. With --device, they use that device unless they name another.
+Coding agents start this themselves and talk to it through stdin and stdout, so add it to the configuration of yours. They cannot do everything unless you allow it: "destructive" lets them delete apps, their data, files, emulators and SDK packages, "shell" lets them run any command on a device, "licenses" lets them install SDK packages, for which you accept the Android SDK licence agreement, "signing" lets them sign with keys other than the debug key, "publishing" lets them release apps to users through Google Play. With --device, they use that device unless they name another.
 
 ```text
 macaron mcp [options]
@@ -477,6 +518,83 @@ macaron project info
 
 # List variants for a script
 macaron project info --project apps/mobile --json
+```
+
+## publish
+
+### macaron publish status
+
+Show what is released on Google Play.
+
+```text
+macaron publish status <package> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<package>` | Application id of the app. |
+
+Errors: `PLAY_CREDENTIALS_REQUIRED`, `PLAY_CREDENTIALS_INVALID`, `PLAY_REQUEST_FAILED`.
+
+```bash
+# List tracks and their releases
+macaron publish status com.example.app
+```
+
+### macaron publish promote
+
+Release on one track what is on another.
+
+Takes the newest release of the first track, with its notes. Both tracks have to be named.
+
+```text
+macaron publish promote <package> [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<package>` | Application id of the app. |
+| `--from <track>` | Track to take the release from. |
+| `--to <track>` | Track to release it on: internal, alpha (closed testing), beta (open testing), production, or the name of another closed track. |
+| `--rollout <percent>` | Percentage of users who get it. Default: everybody. |
+| `--replace` | Take the place of a rollout or draft that is on the track already. |
+| `--validate-only` | Have Google check everything, but release nothing. |
+| `--hold-review` | Do not send the changes for review. That is then up to you, in the Play Console. |
+
+Asks for confirmation. Pass `--yes` to skip it. Supports `--dry-run`. Errors: `PLAY_CREDENTIALS_REQUIRED`, `PLAY_CREDENTIALS_INVALID`, `PLAY_REQUEST_FAILED`, `CONFIRMATION_REQUIRED`, `RELEASE_NOT_FOUND`, `ROLLOUT_ACTIVE`.
+
+```bash
+# Release what was tested to 10% of all users
+macaron publish promote com.example.app --from internal --to production --rollout 10
+```
+
+### macaron publish rollout
+
+Give a staged release to more users, or halt it.
+
+A percentage continues a rollout that was halted. With 100, everybody gets it.
+
+```text
+macaron publish rollout <package> [percent] [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `<package>` | Application id of the app. |
+| `<percent>` | Percentage of users who get it from now on. |
+| `--halt` | Stop giving it to more users. Those who have it keep it. |
+| `--track <track>` | internal, alpha (closed testing), beta (open testing), production, or the name of another closed track. Default: `production`. |
+| `--validate-only` | Have Google check everything, but release nothing. |
+| `--hold-review` | Do not send the changes for review. That is then up to you, in the Play Console. |
+
+Asks for confirmation. Pass `--yes` to skip it. Supports `--dry-run`. Errors: `PLAY_CREDENTIALS_REQUIRED`, `PLAY_CREDENTIALS_INVALID`, `PLAY_REQUEST_FAILED`, `CONFIRMATION_REQUIRED`, `RELEASE_NOT_FOUND`, `MISSING_ARGUMENT`, `INVALID_ARGUMENT`.
+
+```bash
+# Continue to half of all users
+macaron publish rollout com.example.app 50
+
+# Stop a release that has a problem
+macaron publish rollout com.example.app --halt
 ```
 
 ## sign
@@ -2331,7 +2449,7 @@ macaron config get <key> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials or aliases.<name>. |
 
 Errors: `CONFIG_INVALID`.
 
@@ -2350,7 +2468,7 @@ macaron config set <key> <value> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials or aliases.<name>. |
 | `<value>` | New value. |
 | `--project` | Write to the project file, macaron.config.json, instead of the user file. |
 
@@ -2374,7 +2492,7 @@ macaron config unset <key> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials or aliases.<name>. |
 | `--project` | Write to the project file, macaron.config.json, instead of the user file. |
 
 Supports `--dry-run`. Errors: `CONFIG_INVALID`.

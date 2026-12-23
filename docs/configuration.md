@@ -22,6 +22,7 @@ Values are taken from the first of these that has one:
 | `project.module` | | Gradle module of the app, such as `:app` |
 | `build.variant` | | Variant to build when neither `--variant`, `--release` nor `--debug` is given |
 | `signing.key` | `MACARON_KEY` | Name of the key that `macaron sign` uses |
+| `play.credentials` | `MACARON_PLAY_CREDENTIALS`, `GOOGLE_APPLICATION_CREDENTIALS` | Key file of the service account that [publishes to Google Play](publishing.md). Keep it out of the project |
 | `aliases.<name>` | | Device alias, usually set with `macaron device alias` |
 
 ```json

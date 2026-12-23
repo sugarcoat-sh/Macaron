@@ -440,6 +440,28 @@ suite('apps', () => {
     });
   });
 
+  it('publishes nothing without confirmation or a service account', async () => {
+    const sdk = new FakeSdk();
+    const promote = ['publish', 'promote', APP, '--from', 'internal', '--to', 'production', '--json'];
+    const refused = await sdk.run(promote);
+    expect(refused).toMatchObject({ json: failure('CONFIRMATION_REQUIRED'), exitCode: 2 });
+    expect((await sdk.run([...promote, '--dry-run'])).json).toMatchObject({
+      success: true,
+      plan: { effects: expect.arrayContaining([expect.stringContaining('all users')]) },
+    });
+    for (const args of [
+      [...promote, '--yes'],
+      ['publish', 'status', APP, '--json'],
+    ]) {
+      const { json, exitCode } = await sdk.run(args);
+      expect(json).toEqual(failure('PLAY_CREDENTIALS_REQUIRED'));
+      expect(exitCode).toBe(2);
+    }
+    expect((await sdk.run(['publish', 'missing.aab', '--yes', '--json'])).json).toEqual(
+      failure('FILE_NOT_FOUND'),
+    );
+  });
+
   it('changes nothing without confirmation or with --dry-run', async () => {
     const sdk = new FakeSdk({ devices: [phone()] });
     for (const action of ['uninstall', 'clear']) {

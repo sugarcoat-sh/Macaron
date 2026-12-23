@@ -20,7 +20,8 @@ macaron sign app-release-unsigned.apk --key release
 Leave out an argument and Macaron asks. Add `--json` and it never does.
 
 > **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, the user interface, signing and
-> the MCP server work today, and the desktop app can be built from source. Publishing to Google Play does not exist yet. See the [roadmap](docs/roadmap.md), which also lists
+> the MCP server work today, and the desktop app can be built from source. Publishing to Google Play has only been tested against a
+> simulated server. See the [roadmap](docs/roadmap.md), which also lists
 > [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
 
 ## Install
@@ -66,6 +67,18 @@ Macaron keeps app signing, upload and debug keys apart, never overwrites a key o
 Passwords come from a prompt, the environment, or the credential store of your operating system, and are never written to a file.
 [docs/signing.md](docs/signing.md) explains which key you need, backups, and signing in CI.
 
+## Publishing to Google Play
+
+```bash
+macaron publish app-release-signed.aab --notes "Faster start"             # to internal testers
+macaron publish promote com.example.app --from internal --to production --rollout 10
+macaron publish rollout com.example.app 50                                # or --halt
+macaron publish status com.example.app
+```
+
+Each of these says what it is about to do and asks first. Production is never the default, and a rollout that is going on is never
+replaced unasked. [docs/publishing.md](docs/publishing.md) explains the service account it needs.
+
 ## Tab completion
 
 ```bash
@@ -101,7 +114,7 @@ macaron ui wait Welcome --timeout 30s
 claude mcp add macaron -- macaron mcp           # for other agents, see docs/agents.md
 ```
 
-Deleting things, shell access, licences and release keys need [your permission](docs/agents.md#what-the-agent-may-do).
+Deleting things, shell access, licences, release keys and publishing need [your permission](docs/agents.md#what-the-agent-may-do).
 
 On the command line:
 
@@ -148,6 +161,7 @@ See [docs/api.md](docs/api.md).
 - [API](docs/api.md)
 - [Configuration](docs/configuration.md)
 - [Signing](docs/signing.md)
+- [Publishing to Google Play](docs/publishing.md)
 - [Coding agents and automation](docs/agents.md)
 - [Architecture and decisions](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
@@ -155,7 +169,7 @@ See [docs/api.md](docs/api.md).
 
 ## Privacy
 
-Macaron has no accounts and no telemetry. It downloads only what you ask it to install, from Google (Android SDK), Eclipse
+Macaron has no accounts and no telemetry. It uploads only what you publish, and downloads only what you ask it to install, from Google (Android SDK), Eclipse
 Adoptium (JDKs) and GitHub, where Adoptium's JDKs and Google's bundletool are published. Google's Android CLI, which it uses to
 install SDK packages, reports usage by default. Macaron always turns that off with `--no-metrics`. Gradle, and tools you run
 through `macaron raw`, behave as they normally do.

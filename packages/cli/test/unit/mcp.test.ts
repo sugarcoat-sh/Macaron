@@ -7,7 +7,7 @@ describe('MCP tools', () => {
     const { command } = tool;
     expect(COMMANDS).toContain(command);
     expect(Boolean(command.run ?? tool.respond)).toBe(true);
-    if (command.destructive) expect(permissionFor(tool)).toBe('destructive');
+    if (command.destructive) expect(permissionFor(tool)).toMatch(/^(destructive|publishing)$/);
     for (const name of tool.without ?? []) expect(command.input.shape).toHaveProperty(name);
     // Descriptions of commands are for people at a terminal, and options such as --json mean nothing to an agent.
     expect(tool.description ?? command.description ?? '').not.toMatch(/--\w|Ctrl-C/);

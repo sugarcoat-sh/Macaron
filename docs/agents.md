@@ -51,6 +51,7 @@ words after `--allow`:
 | `shell` | Run any command on the device |
 | `licenses` | Install SDK packages. You accept the [Android SDK licence agreement](https://developer.android.com/studio/terms) by adding this |
 | `signing` | Sign with your release and upload keys. It never sees the keys or their passwords, so store the password first with `macaron key remember` |
+| `publishing` | Release your apps to users on Google Play, and change releases that are out. Only useful with a [service account](publishing.md) |
 
 ```bash
 claude mcp add macaron -- macaron mcp --allow destructive shell
@@ -79,6 +80,7 @@ those of `--json`.
 | Files and ports | `file_list`, `file_push`, `file_pull`, `file_delete`*, `network_reverse` |
 | The Android SDK | `doctor`, `sdk_info`, `sdk_list`, `sdk_search`, `sdk_install`*, `sdk_uninstall`* |
 | Signing | `key_list`, `sign`, `sign_info` |
+| Google Play | `publish`*, `publish_status`*, `publish_promote`*, `publish_rollout`* |
 
 \* Needs a permission.
 

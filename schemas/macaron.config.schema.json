@@ -93,6 +93,17 @@
       },
       "additionalProperties": {}
     },
+    "play": {
+      "type": "object",
+      "properties": {
+        "credentials": {
+          "description": "JSON key file of the service account that publishes to Google Play. Keep that file out of the project.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": {}
+    },
     "aliases": {
       "description": "Device aliases. Values are ADB serials, or avd:<name> for emulators.",
       "type": "object",

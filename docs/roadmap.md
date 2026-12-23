@@ -8,11 +8,11 @@
 | 4. Signing | Done |
 | 5. Agent integration | Done |
 | 6. Desktop application | Done, except mirroring at full speed |
-| 7. Distribution | Started: standalone builds, CI, tab completion |
+| 7. Distribution | Started: standalone builds, CI, tab completion, Google Play |
 
 ## Next
 
-**Phase 7.** Installers, code signing and notarisation, release workflow, Google Play publishing.
+**Phase 7.** Installers, code signing and notarisation, release workflow.
 
 **Later.** Mirroring and recording the screen with scrcpy as an optional tool.
 
@@ -51,6 +51,7 @@ commands, saving, listing, loading and deleting snapshots, finding and tapping e
 Only against simulated tools (`packages/cli/test/integration`):
 
 - Physical devices, including unauthorised and offline ones.
+- Publishing to Google Play. The simulated server follows Google's documentation. Neither a real account nor a real app was used.
 - `device connect` and `device pair`, installing split APKs, and choosing among APKs split by architecture.
 
 Not at all:

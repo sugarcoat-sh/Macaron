@@ -17,6 +17,20 @@ const VERSION = '1.18.3';
 const SHA256 = 'a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29';
 const URL = `https://github.com/google/bundletool/releases/download/${VERSION}/bundletool-all-${VERSION}.jar`;
 
+/** Reads the opening tag of a manifest printed by `bundletool dump manifest`. */
+export function parseManifest(xml: string) {
+  const tag = /<manifest\b[^>]*>/.exec(xml)?.[0];
+  const attribute = (name: string) => new RegExp(`\\s${name}="([^"]*)"`).exec(tag ?? '')?.[1];
+  const name = attribute('package');
+  if (name === undefined) return undefined;
+  const code = attribute('android:versionCode');
+  return {
+    package: name,
+    versionCode: code === undefined ? null : Number(code),
+    versionName: attribute('android:versionName') ?? null,
+  };
+}
+
 /** Google's tool for App Bundles. Downloaded the first time a bundle or APK set is used. */
 export class Bundletool {
   readonly #host: Host;
@@ -50,7 +64,7 @@ export class Bundletool {
     );
   }
 
-  async #run(args: readonly string[], file: string, options: OperationOptions): Promise<void> {
+  async #run(args: readonly string[], file: string, options: OperationOptions): Promise<string> {
     const jar = await this.#jar(options);
     const { home } = await this.#java.current();
     const java = join(home, 'bin', this.#host.platform === 'win32' ? 'java.exe' : 'java');
@@ -58,11 +72,24 @@ export class Bundletool {
       signal: options.signal,
       env: await this.#sdk.toolEnvironment(),
     });
-    if (result.exitCode === 0) return;
+    if (result.exitCode === 0) return result.stdout.toString('utf8');
     const output = `${result.stderr}\n${result.stdout.toString('utf8')}`;
     const reason = /^\[BT:[\d.]+\] Error: (.*)$/m.exec(output)?.[1] ?? output.trim().split('\n')[0];
     throw new MacaronError('UNSUPPORTED_ARTIFACT', `Could not read ${basename(file)}: ${reason}`, {
       details: { file, tool: 'bundletool', exitCode: result.exitCode, output: output.trim().slice(-4000) },
+    });
+  }
+
+  /** Which app a bundle is, and which version of it. */
+  async identify(
+    file: string,
+    options: OperationOptions = {},
+  ): Promise<{ package: string; versionCode: number | null; versionName: string | null }> {
+    const manifest = await this.#run(['dump', 'manifest', `--bundle=${file}`], file, options);
+    const identity = parseManifest(manifest);
+    if (identity) return identity;
+    throw new MacaronError('UNSUPPORTED_ARTIFACT', `The manifest of ${basename(file)} names no package.`, {
+      details: { file },
     });
   }
 

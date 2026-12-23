@@ -421,3 +421,28 @@ export const signatureReportSchema = z.object({
   problems: z.array(z.string()),
 });
 export type SignatureReport = z.infer<typeof signatureReportSchema>;
+
+export const playReleaseSchema = z.object({
+  name: z.string().nullable(),
+  versionCodes: z.array(z.number()),
+  status: z.enum(['draft', 'rolling-out', 'halted', 'completed']),
+  rollout: z.number().describe('Percentage of users who can get it.'),
+  notes: z.record(z.string(), z.string()).describe('What is new, by language.'),
+});
+export type PlayRelease = z.infer<typeof playReleaseSchema>;
+
+export const playTrackSchema = z.object({
+  track: z
+    .string()
+    .describe('internal, alpha (closed testing), beta (open testing), production, or another.'),
+  releases: z.array(playReleaseSchema),
+});
+export type PlayTrack = z.infer<typeof playTrackSchema>;
+
+export const publishResultSchema = z.object({
+  package: z.string(),
+  track: z.string(),
+  release: playReleaseSchema,
+  published: z.boolean().describe('False if Google only checked it.'),
+});
+export type PublishResult = z.infer<typeof publishResultSchema>;
