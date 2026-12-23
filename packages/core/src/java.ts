@@ -272,8 +272,10 @@ export class Java {
     for (const entry of configured) candidates.push({ path: entry.value, source: entry.origin });
     const onPath = await findOnPath(this.#host, 'java');
     if (onPath) {
-      const resolved = await realpath(onPath).catch(() => onPath);
-      candidates.push({ path: dirname(dirname(resolved)), source: 'PATH' });
+      const home = dirname(dirname(await realpath(onPath).catch(() => onPath)));
+      // macOS comes with a /usr/bin/java that only runs an installation from the places below, or says there is none.
+      if (this.#host.platform !== 'darwin' || home !== '/usr')
+        candidates.push({ path: home, source: 'PATH' });
     }
     candidates.push(...fixedHomes(this.#host));
     const own = { root: this.directory, suffix: this.#host.platform === 'darwin' ? 'Contents/Home' : '' };

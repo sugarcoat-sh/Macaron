@@ -105,13 +105,18 @@ export interface Command<
 
 type AnyObject = z.ZodObject<z.ZodRawShape>;
 
-/** A command whose own types have been set aside. `R` stays, for commands that build on another's result. */
-export type Erased<R> = Command<z.ZodObject, AnyObject, R, AnyObject>;
+/**
+ * A command whose own types have been set aside, so that all fit in one list. What it returns stays, for commands that
+ * build on another's result. So do its input and events, but only on paper: clients of `macaron rpc` get their types there.
+ */
+export type Erased<R, I = unknown, E = unknown> = Command<z.ZodObject, AnyObject, R, AnyObject> & {
+  readonly types?: { input: I; event: E };
+};
 export type AnyCommand = Erased<unknown>;
 
 /** Checks a definition against its own schemas, then erases its types so that commands fit in one list. */
 export function defineCommand<I extends z.ZodObject, O extends AnyObject, E extends AnyObject = O>(
   command: Command<I, O, z.output<O>, E>,
-): Erased<z.output<O>> {
-  return command as unknown as Erased<z.output<O>>;
+): Erased<z.output<O>, z.input<I>, z.output<E>> {
+  return command as unknown as Erased<z.output<O>, z.input<I>, z.output<E>>;
 }

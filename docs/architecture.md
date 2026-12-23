@@ -1,8 +1,8 @@
 # Architecture
 
 ```text
-packages/cli   @sugarcoat.sh/macaron        definitions of commands, prompts, output
-      │                                     (later: MCP server and desktop app, next to it)
+packages/cli   @sugarcoat.sh/macaron        definitions of commands, prompts, output, MCP and RPC servers
+      │                                     (later: desktop app, next to it)
 packages/core  @sugarcoat.sh/macaron-core   everything Macaron knows about Android
       │
 adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, jarsigner, keytool
@@ -32,7 +32,22 @@ objects, and tests check that every example parses. So is what the Tab key offer
 
 **Two packages, not eleven.** The specification proposes separate packages for adb, sdk, emulator, types and so on, and also
 asks not to create boundaries without a purpose. Those parts are always used together and share internals, so they are modules
-of core. The MCP server and the desktop app will be packages, since they are separate products.
+of core. The desktop app will be a package, since it is a separate product.
+
+**The MCP server is part of the CLI.** The commands already have schemas, descriptions and a flag for what is destructive, and an agent
+should get the same behaviour as a person. So `mcp.ts` offers a selection of them as tools instead of defining its own. It needs no
+package, as it would depend on all of the CLI, and is loaded only by `macaron mcp`. The official MCP SDK handles the
+protocol, in its 2026 version as well as the older ones.
+
+**The desktop app talks to one process.** `macaron rpc --stdio` stays running and speaks JSON-RPC 2.0, one message per line. Its
+methods are the commands again, listed in `methods.ts`, so the app has the validation, the prompts and the errors of the CLI, and TypeScript
+knows the parameters and the result of each. `protocol.ts` describes the messages. Commands that run arbitrary programs are not among the
+methods. Those that destroy something fail unless the call says that the user has confirmed, and describe what they would do.
+`rpc-client.ts` is the other end, for browsers and Node.js alike.
+
+**Permissions belong to the person, not to the agent.** They are set where the server is started. An option such as `confirm: true` on a
+tool would only make the agent say yes to itself. Tools without permission are left out rather than failing, which also keeps the
+agent from trying.
 
 **The npm scope is `@sugarcoat.sh`.** The specification suggests `@sugarcoat`, but Butter is already published under
 `@sugarcoat.sh`.

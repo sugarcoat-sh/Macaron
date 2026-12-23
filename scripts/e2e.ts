@@ -13,8 +13,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { buildFixtureApp } from './build-fixture-app.ts';
-import { copyGradleApp, macaron, type Output, ok } from './cli.ts';
+import { bin, copyGradleApp, macaron, type Output, ok } from './cli.ts';
 import { buildAndSign, useTemporaryKeys } from './e2e-signing.ts';
 
 const app = 'sh.sugarcoat.macaron.fixture';
@@ -169,6 +171,38 @@ try {
   assert.equal((await ok('test', ...variant)).tests.failed, 0);
   const connected = await ok('test', '--connected', ...variant, ...target);
   assert.deepEqual([connected.tests.passed, connected.tests.device], [1, device.id]);
+
+  // The same through the MCP server, as a coding agent would do it.
+  const agent = new Client({ name: 'e2e', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } });
+  await agent.connect(
+    new StdioClientTransport({
+      command: process.execPath,
+      args: [bin, 'mcp', '--device', device.id],
+      env: process.env as Record<string, string>,
+      cwd: project,
+    }),
+  );
+  try {
+    const call = async (name: string, input: Record<string, unknown> = {}): Promise<Output> => {
+      const answer: Output = await agent.callTool(
+        { name, arguments: input },
+        { timeout: 600_000, onprogress: () => {}, resetTimeoutOnProgress: true },
+      );
+      console.log(`${(answer.isError ? 'error' : 'ok').padEnd(13)}  mcp ${name} ${JSON.stringify(input)}`);
+      assert.ok(!answer.isError, JSON.stringify(answer.content));
+      return answer.structuredContent ?? answer.content;
+    };
+    const { modules } = (await call('project_info')).project;
+    assert.ok(modules.length > 0);
+    const { launch: again } = await call('run', { variant: 'freeDebug' });
+    const { element } = await call('ui_wait', { text: again.package, timeout: '30s' });
+    assert.equal(element.type, 'TextView');
+    assert.equal((await call('screen_capture'))[0].type, 'image');
+    await call('app_stop', { package: again.package });
+  } finally {
+    await agent.close();
+  }
+
   await macaron('app', 'uninstall', ran.launch.package, '--yes', ...target);
 
   // Release builds are not signed by Gradle, and Android refuses them until they are.

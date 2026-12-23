@@ -70,6 +70,12 @@ describe('Java discovery', () => {
     [`${path}/release`]: `IMPLEMENTOR="Test"\nJAVA_VERSION="${version}"\n`,
   });
 
+  it.runIf(process.platform === 'darwin')('ignores the java of macOS that is none', async () => {
+    const env = { PATH: '/usr/bin' };
+    const found = await discover(testHost(temporaryDirectory(), { platform: 'darwin', env })).java.list();
+    expect(found.map(({ home }) => home)).not.toContain('/usr');
+  });
+
   it('skips versions that are too old, unless chosen explicitly', async () => {
     const files = { ...jdk('old', '1.8.0_392'), ...jdk('.jdks/new', '21.0.2') };
     const home = temporaryDirectory(files);

@@ -6,15 +6,13 @@
 | 2. Devices and emulators | Done |
 | 3. Development workflows | Done, except scrcpy |
 | 4. Signing | Done |
-| 5. Agent integration | Started: command schemas, UI inspection |
-| 6. Desktop application | Not started |
+| 5. Agent integration | Done |
+| 6. Desktop application | Started: the backend, `macaron rpc` |
 | 7. Distribution | Started: standalone builds, CI, tab completion |
 
 ## Next
 
-**Phase 5.** The MCP server. Commands already carry the schemas and the destructive flag it needs.
-
-**Phase 6.** `macaron rpc --stdio`, then the Vue and Tauri application.
+**Phase 6.** The Vue and Tauri application.
 
 **Phase 7.** Installers, code signing and notarisation, release workflow, Google Play publishing.
 
@@ -37,6 +35,7 @@ With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator
 - Installing `.aab` and `.apks` files with bundletool 1.18.3.
 - Following logs across an app restart, and watching devices.
 - Finding and tapping elements on the screen.
+- The MCP server with the official client, on both generations of the protocol, building and using an app.
 - The prompts, and tab completion in bash, zsh and fish, through a pseudo-terminal.
 - Signing keys in JKS and PKCS12 keystores, with passwords in GNOME Keyring, and without any credential store.
 
@@ -47,17 +46,15 @@ On macOS and Windows, by CI on every push:
 - Storing passwords in the macOS Keychain and the Windows Credential Manager.
 - On macOS also every command against simulated tools, and tab completion in zsh and bash.
 
-By hand, on macOS with Apple silicon: `macaron setup` and `macaron run`.
+On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
+commands, saving, listing, loading and deleting snapshots, finding and tapping elements, tab completion in zsh, and signing.
 
 Only against simulated tools (`packages/cli/test/integration`):
 
 - Physical devices, including unauthorised and offline ones.
 - `device connect` and `device pair`, installing split APKs, and choosing among APKs split by architecture.
-- Loading a snapshot. The real emulator failed to do so on the test machine, which has no hardware acceleration. That Macaron
-  reports this failure was tested with it.
 
 Not at all:
 
 - Emulators and devices on Windows.
-- Emulators with hardware acceleration or a window.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.

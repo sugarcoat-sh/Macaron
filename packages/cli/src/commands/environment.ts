@@ -48,8 +48,10 @@ async function offerCompletion({ macaron, prompts, options, terminal }: CommandC
   try {
     const completion = await completionInstalled(macaron);
     if (!completion || completion.installed) return;
-    if (await prompts.confirm(`Complete macaron commands with the Tab key in ${completion.shell}?`, true))
+    if (await prompts.confirm(`Complete macaron commands with the Tab key in ${completion.shell}?`, true)) {
       await installCompletion(completion.shell, macaron);
+      terminal.note('Tab completion works in every terminal you open from now on.');
+    }
   } catch (error) {
     if (error instanceof MacaronError && error.code === 'OPERATION_CANCELLED') return;
     terminal.note(`Could not set up tab completion: ${(error as Error).message}`);

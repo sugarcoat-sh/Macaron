@@ -6,9 +6,11 @@ import * as device from './device.ts';
 import * as emulator from './emulator.ts';
 import * as environment from './environment.ts';
 import * as file from './files.ts';
+import * as mcp from './mcp.ts';
 import * as meta from './meta.ts';
 import * as network from './network.ts';
 import * as project from './project.ts';
+import * as rpc from './rpc.ts';
 import * as signing from './signing.ts';
 import * as ui from './ui.ts';
 
@@ -126,6 +128,8 @@ export const COMMANDS: readonly AnyCommand[] = [
   environment.configUnset,
   completion.completionInstall,
   completion.completionScriptCommand,
+  mcp.mcp,
+  rpc.rpc,
   meta.raw,
   meta.schema,
 ];

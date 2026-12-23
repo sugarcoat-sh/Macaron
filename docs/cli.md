@@ -98,6 +98,7 @@ The same information is available as JSON from `macaron schema`, and as text fro
 | `SIGNATURE_INVALID` | 1 |
 | `SIGNING_FAILED` | 1 |
 | `PERMISSION_DENIED` | 1 |
+| `NOT_ALLOWED` | 2 |
 | `PORT_RULE_NOT_FOUND` | 4 |
 | `PORT_UNAVAILABLE` | 1 |
 | `SCREEN_CAPTURE_FAILED` | 1 |
@@ -357,6 +358,50 @@ macaron logs --app com.example.app --json
 
 # Save logs to a file
 macaron logs --since 1h --output app.log
+```
+
+### macaron mcp
+
+Let a coding agent use Macaron, through the Model Context Protocol.
+
+Coding agents start this themselves and talk to it through stdin and stdout, so add it to the configuration of yours. They cannot do everything unless you allow it: "destructive" lets them delete apps, their data, files, emulators and SDK packages, "shell" lets them run any command on a device, "licenses" lets them install SDK packages, for which you accept the Android SDK licence agreement, "signing" lets them sign with keys other than the debug key. With --device, they use that device unless they name another.
+
+```text
+macaron mcp [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `--allow <permission>` | What the agent may do on top of building, running and testing apps. |
+| `--device <device>` | Device to use: alias, id, emulator name or model. |
+
+Errors: `INVALID_ARGUMENT`.
+
+```bash
+# What to put in the configuration of an agent
+macaron mcp
+
+# Allow more
+macaron mcp --allow destructive shell
+```
+
+### macaron rpc
+
+Serve another program over stdin and stdout.
+
+Keeps running and answers JSON-RPC requests, one per line, until stdin is closed. The desktop app uses it. For a script, commands with --json are simpler. For a coding agent, use "macaron mcp".
+
+```text
+macaron rpc [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `--stdio` | Use stdin and stdout, which is the only way there is. |
+
+```bash
+# Wait for requests
+macaron rpc --stdio
 ```
 
 ### macaron raw

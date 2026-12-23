@@ -19,8 +19,8 @@ macaron sign app-release-unsigned.apk --key release
 
 Leave out an argument and Macaron asks. Add `--json` and it never does.
 
-> **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, the user interface and signing
-> work today. Publishing, the MCP server and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also lists
+> **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, the user interface, signing and
+> the MCP server work today. Publishing and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also lists
 > [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
 
 ## Install
@@ -86,6 +86,16 @@ macaron ui wait Welcome --timeout 30s
 
 ## For scripts and coding agents
 
+`macaron mcp` is an MCP server, which gives agents typed tools to build your app, look at it and use it:
+
+```bash
+claude mcp add macaron -- macaron mcp           # for other agents, see docs/agents.md
+```
+
+Deleting things, shell access, licences and release keys need [your permission](docs/agents.md#what-the-agent-may-do).
+
+On the command line:
+
 - `--json` prints exactly one JSON document on stdout, also for errors. Streaming commands print one object per line.
 - The exit code is 0 if and only if `success` is `true`. [Other codes](docs/cli.md#exit-codes) say what kind of failure it was.
 - With several devices connected and none chosen, commands fail with `MULTIPLE_DEVICES` rather than guess.
@@ -129,6 +139,7 @@ See [docs/api.md](docs/api.md).
 - [API](docs/api.md)
 - [Configuration](docs/configuration.md)
 - [Signing](docs/signing.md)
+- [Coding agents and automation](docs/agents.md)
 - [Architecture and decisions](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
 - [Contributing](CONTRIBUTING.md)

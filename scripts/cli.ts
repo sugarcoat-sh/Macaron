@@ -4,7 +4,7 @@ import { execFile } from 'node:child_process';
 import { cpSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 
-const bin = resolve(import.meta.dirname, '../packages/cli/dist/bin.js');
+export const bin = resolve(import.meta.dirname, '../packages/cli/dist/bin.js');
 
 // biome-ignore lint/suspicious/noExplicitAny: the scripts check the parts of the output they use.
 export type Output = any;
