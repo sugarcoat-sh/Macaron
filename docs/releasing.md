@@ -35,7 +35,8 @@ none of them everything is built all the same, but macOS refuses to open what pe
 | `APPLE_CERTIFICATE_PASSWORD` | The password you gave that file |
 | `APPLE_ID` | The email address of the Apple account |
 | `APPLE_PASSWORD` | An app-specific password of that account, from <https://account.apple.com> |
-| `APPLE_TEAM_ID` | The ten characters under *Membership details* on <https://developer.apple.com/account> |
+
+The team ID comes from the name of the certificate.
 
 The application, the `macaron` in it and the standalone one are signed with the hardened runtime. The only exception they ask for is
 [compiling code at run time](../packages/desktop/src-tauri/entitlements.plist), which JavaScript needs. The application and its image are

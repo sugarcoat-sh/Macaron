@@ -51,13 +51,12 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           missing=()
-          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_ID APPLE_PASSWORD; do
             [ -n "${!name}" ] || missing+=("$name")
           done
-          if [ ${#missing[@]} = 5 ]; then
+          if [ ${#missing[@]} = 4 ]; then
             echo '::warning::There are no Apple secrets. The macOS builds are not signed.'
             exit 0
           elif [ ${#missing[@]} != 0 ]; then
@@ -72,13 +71,21 @@ jobs:
           printf '%s' "$APPLE_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
           security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
           rm "$RUNNER_TEMP/certificate.p12"
+          # Those that link it to Apple's root. An exported certificate leaves them out.
+          for authority in DeveloperIDCA DeveloperIDG2CA; do
+            curl -fsSL --retry 3 "https://www.apple.com/certificateauthority/$authority.cer" -o "$RUNNER_TEMP/$authority.cer"
+            security import "$RUNNER_TEMP/$authority.cer" -k "$keychain"
+          done
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$keychain_password" "$keychain" > /dev/null
           security list-keychains -d user -s "$keychain" login.keychain-db
           identity=$(security find-identity -v -p codesigning "$keychain" | awk -F '"' '/Developer ID Application/ { print $2; exit }')
           [ -n "$identity" ] || { echo '::error::APPLE_CERTIFICATE has no Developer ID Application certificate with its key.'; exit 1; }
+          team=$(sed -nE 's/.*\(([A-Z0-9]{10})\)$/\1/p' <<< "$identity")
+          [ -n "$team" ] || { echo '::error::The name of the certificate does not end with a team ID.'; exit 1; }
           xcrun notarytool store-credentials macaron --keychain "$keychain" \
-            --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$APPLE_TEAM_ID"
+            --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$team"
           echo "APPLE_SIGNING_IDENTITY=$identity" >> "$GITHUB_ENV"
+          echo "APPLE_TEAM_ID=$team" >> "$GITHUB_ENV"
           echo "NOTARY_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
 
       # Signed by the script itself on macOS.
@@ -90,9 +97,8 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          [ -n "$NOTARY_KEYCHAIN" ] || unset APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID
+          [ -n "$NOTARY_KEYCHAIN" ] || unset APPLE_ID APPLE_PASSWORD
           npm run tauri -w packages/desktop -- build
 
       # Tauri has notarised the application by now, but neither the image around it nor the command line tool.
