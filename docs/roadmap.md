@@ -12,7 +12,7 @@
 
 ## Next
 
-**Phase 7.** The first release, once there are certificates for macOS and Windows, and an npm scope.
+**Phase 7.** The first release, once the repository has the secrets to sign it for macOS.
 
 **Later.** Showing the video of scrcpy inside the desktop app, which opens it in a window of its own for now.
 
@@ -61,5 +61,5 @@ Not at all:
 
 - Emulators and devices on Windows. The desktop app is only built there.
 - Mirroring with scrcpy beyond starting and ending it. The emulator without hardware acceleration gives it no picture.
-- Signing with a Developer ID or on Windows, and notarisation.
+- Signing with a Developer ID, and notarisation. The Windows builds are not signed.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.

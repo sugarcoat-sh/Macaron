@@ -30,9 +30,25 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npx vitest run --project unit
+      # A package that is not on npm yet cannot trust this workflow. It is staged with a token instead, and appears once a
+      # maintainer approves it on npmjs.com.
       - name: Publish
         env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
           TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
         run: |
-          npm publish --workspace packages/core --tag "$TAG"
-          npm publish --workspace packages/cli --tag "$TAG"
+          npm --version # Staging needs 11.15.0 or newer.
+          command=(publish)
+          if [ -n "$NODE_AUTH_TOKEN" ]; then command=(stage publish); fi
+          for directory in core cli; do
+            package=$(node -p "const p = require('./packages/$directory/package.json'); p.name + '@' + p.version")
+            if [ -n "$(npm view "$package" version 2> /dev/null)" ]; then
+              echo "$package is on npm already."
+              continue
+            fi
+            file=$(npm pack --workspace "packages/$directory" --pack-destination "$RUNNER_TEMP" | tail -n 1)
+            npm "${command[@]}" "$RUNNER_TEMP/$file" --access public --tag "$TAG"
+            if [ -n "$NODE_AUTH_TOKEN" ]; then
+              echo "Approve \`$package\` under Staged Packages on npmjs.com." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done

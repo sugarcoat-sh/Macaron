@@ -24,43 +24,40 @@ Each file is attested: `gh attestation verify <file> --repo sugarcoat-sh/Macaron
 
 ## Signing
 
-Without these settings everything is built all the same, but macOS and Windows warn people who download it.
+The macOS builds are signed and notarised once the repository has these secrets, which have the same names as those of Patisserie. With
+none of them everything is built all the same, but macOS refuses to open what people download until they allow it in its settings.
 
-> The signing steps have never run, as there are no certificates yet. Expect to have to fix something the first time, and use a run
-> started by hand for that.
-
-**macOS**, as repository secrets. Needs a membership of the Apple Developer Program.
+> These steps have never run. Expect to have to fix something the first time, and use a run started by hand for that.
 
 | Secret | |
 | --- | --- |
-| `APPLE_CERTIFICATE` | A *Developer ID Application* certificate with its key, exported as `.p12`, in Base64 |
-| `APPLE_CERTIFICATE_PASSWORD` | The password of that file |
-| `APPLE_API_KEY_CONTENT` | The `.p8` file of an App Store Connect API key with the role Developer. For notarisation |
-| `APPLE_API_KEY`, `APPLE_API_ISSUER` | Its key ID, and the issuer ID above the list of keys |
+| `APPLE_CERTIFICATE` | A *Developer ID Application* certificate with its key, exported from Keychain Access as `.p12`, in Base64: `base64 -i certificate.p12 \| pbcopy` |
+| `APPLE_CERTIFICATE_PASSWORD` | The password you gave that file |
+| `APPLE_ID` | The email address of the Apple account |
+| `APPLE_PASSWORD` | An app-specific password of that account, from <https://account.apple.com> |
+| `APPLE_TEAM_ID` | The ten characters under *Membership details* on <https://developer.apple.com/account> |
 
 The application, the `macaron` in it and the standalone one are signed with the hardened runtime. The only exception they ask for is
 [compiling code at run time](../packages/desktop/src-tauri/entitlements.plist), which JavaScript needs. The application and its image are
 notarised and stapled. The standalone file is notarised too, but a ticket cannot be attached to a plain executable, so macOS looks it up
 online.
 
-**Windows**, with [Azure Artifact Signing](https://learn.microsoft.com/azure/artifact-signing/):
-
-| Setting | |
-| --- | --- |
-| Variables `AZURE_SIGNING_ENDPOINT`, `AZURE_SIGNING_ACCOUNT`, `AZURE_SIGNING_PROFILE` | From the signing account |
-| Secrets `AZURE_TENANT_ID`, `AZURE_CLIENT_ID`, `AZURE_CLIENT_SECRET` | An app registration that may sign with that profile |
+The Windows builds are not signed, so SmartScreen warns people who download them.
 
 ## npm
 
-Publishing the GitHub release starts [`npm.yml`](../.github/workflows/npm.yml), which does nothing until you:
+Publishing the GitHub release starts [`npm.yml`](../.github/workflows/npm.yml), which does nothing until the repository variable
+`PUBLISH_NPM` is `true`. It works like the one of Butter.
 
-1. Own the `@sugarcoat.sh` scope on npm.
-2. Publish both packages once by hand, `packages/core` first: `npm publish --workspace packages/core`.
-3. Add this repository and `npm.yml`, with the environment `npm`, as a trusted publisher of both packages.
-4. Create the environment `npm` in the settings of the repository. You can require an approval there.
-5. Set the repository variable `PUBLISH_NPM` to `true`.
+npm only trusts a workflow for packages that exist, so the first version needs a token:
 
-There is no npm token to keep.
+1. Create the environment `npm` in the settings of the repository, with the secret `NPM_BOOTSTRAP_TOKEN`: a granular access token that
+   may stage packages in the scope `@sugarcoat.sh`.
+2. Set the repository variable `PUBLISH_NPM` to `true`, and publish the GitHub release.
+3. Approve both packages under *Staged Packages* on npmjs.com, `@sugarcoat.sh/macaron-core` first, as the other one needs it.
+4. In the settings of each package, add this repository, `npm.yml` and the environment `npm` as a trusted publisher that may run
+   `npm publish`. npm forgets a trusted publisher that does not publish within two days, so do this shortly before the second release.
+5. Delete `NPM_BOOTSTRAP_TOKEN`, here and on npm.
 
 ## Homebrew
 
