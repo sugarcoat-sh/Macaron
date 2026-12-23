@@ -1051,7 +1051,7 @@ macaron device shell --json -- "ls /sdcard | wc -l"
 
 Wait until a device is ready for use.
 
-Ready means that Android has booted and apps can be installed. Gives up after 5 minutes unless --timeout is set.
+Ready means that Android has booted and apps can be installed. The device does not have to be connected yet. Gives up after 5 minutes unless --timeout is set.
 
 ```text
 macaron device wait [options]

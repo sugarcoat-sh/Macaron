@@ -101,8 +101,13 @@ export async function record(
   const limit = seconds ?? (unlimited ? 0 : DEFAULT_LIMIT_SECONDS);
   const stop = until && signal ? AbortSignal.any([until, signal]) : (until ?? signal);
   let pid: string | undefined;
+  const connection = new AbortController();
+  let patience: NodeJS.Timeout | undefined;
   const interrupt = () => {
-    if (pid) void adb.shell(device.id, `kill -INT ${pid}`).catch(() => {});
+    if (!pid) return;
+    // Without an answer, the recorder would go on for as long as the connection does.
+    patience = setTimeout(() => connection.abort(), FINISH_TIMEOUT_MS);
+    adb.shell(device.id, `kill -INT ${pid}`).catch(() => connection.abort());
   };
   stop?.addEventListener('abort', interrupt);
   try {
@@ -111,7 +116,7 @@ export async function record(
       // The shell becomes the recorder, so its process ID is that of the recorder.
       const command = `echo $$; exec screenrecord --time-limit ${limit} ${remote} 2>&1`;
       // Were Ctrl-C to end this connection, the recorder would get a second signal from that, and leave the file unfinished.
-      const lines = adb.lines(device.id, ['shell', command], undefined, { shielded: true });
+      const lines = adb.lines(device.id, ['shell', command], connection.signal, { shielded: true });
       for await (const line of lines) {
         if (pid !== undefined) {
           messages.push(line.trim());
@@ -134,6 +139,10 @@ export async function record(
       await sleep(200, signal);
     }
 
+    const nothing = failed(
+      device,
+      'nothing was recorded. Either it was stopped too soon, or nothing moved on the screen.',
+    );
     const file = join(directory, 'recording.mp4');
     const copied = await adb.run(['pull', remote, file], {
       serial: device.id,
@@ -144,15 +153,18 @@ export async function record(
     if (copied.exitCode !== 0) {
       const error = fileError(`${copied.stderr}\n${copied.stdout.toString('utf8')}`, remote, 'read');
       if (error.code !== 'FILE_NOT_FOUND') throw error;
-      throw failed(device, 'it was stopped before there was anything to record.');
+      throw nothing;
     }
     const durationMs = await readMp4Duration(file);
     if (durationMs === undefined)
       throw failed(device, 'the recording is incomplete. It may have been stopped too soon.');
+    // A single picture, which no player shows.
+    if (durationMs === 0) throw nothing;
     await rename(file, path);
     return { path, durationMs, bytes: (await stat(path)).size };
   } finally {
     stop?.removeEventListener('abort', interrupt);
+    clearTimeout(patience);
     await adb.shell(device.id, `rm -f ${remote}`).catch(() => {});
     await rm(directory, { recursive: true, force: true });
   }

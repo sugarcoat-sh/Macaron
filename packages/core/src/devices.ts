@@ -3,6 +3,8 @@ import { ALIAS_PATTERN, type Config } from './config.ts';
 import { Device, type DeviceContext, describeDevice } from './device.ts';
 import { MacaronError } from './errors.ts';
 import type { DeviceEvent, DeviceSummary } from './models.ts';
+import type { OperationOptions } from './progress.ts';
+import { DEFAULT_BOOT_TIMEOUT_MS } from './readiness.ts';
 import { sleep } from './util.ts';
 
 const ADDRESS = /^[\w.-]+:\d{1,5}$|^\[[0-9a-fA-F:%\w]+\]:\d{1,5}$/;
@@ -100,6 +102,49 @@ export class Devices {
       });
     }
     return only;
+  }
+
+  /** Waits for a device that `select` would find, whatever its state. Returns how much of the time is left. */
+  async waitUntilConnected(
+    reference?: string,
+    options: OperationOptions & { timeout?: number } = {},
+  ): Promise<number> {
+    const { signal, onProgress, timeout = DEFAULT_BOOT_TIMEOUT_MS } = options;
+    const deadline = performance.now() + timeout;
+    for (let reported = false; ; reported = true) {
+      try {
+        await this.select(reference, { signal });
+      } catch (error) {
+        const code = error instanceof MacaronError ? error.code : undefined;
+        if (code === 'DEVICE_NOT_FOUND' || code === 'NO_DEVICES') {
+          const remaining = deadline - performance.now();
+          const name = reference ?? (await this.#config.get('device'))?.value ?? 'a device';
+          if (remaining <= 0) {
+            throw new MacaronError(
+              'DEVICE_WAIT_TIMEOUT',
+              `Waited ${timeout / 1000}s for ${name} to connect.`,
+              {
+                suggestion:
+                  'See what is connected with "macaron device list", or allow more time with --timeout.',
+                cause: error,
+              },
+            );
+          }
+          if (!reported)
+            onProgress?.({
+              operation: 'device.wait',
+              stage: 'connecting',
+              message: `Waiting for ${name} to connect`,
+              percent: null,
+            });
+          await sleep(Math.min(1000, remaining), signal);
+          continue;
+        }
+        // Several match. It is up to `select` to say so.
+        if (code !== 'MULTIPLE_DEVICES') throw error;
+      }
+      return Math.max(0, deadline - performance.now());
+    }
   }
 
   /** Makes a connected device the default and returns the reference that was stored. */

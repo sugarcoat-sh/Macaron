@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { lockOwner } from '../../../core/src/lock.ts';
 import { APP, FakeSdk, IMAGE, phone } from './fake-sdk.ts';
@@ -616,6 +617,16 @@ suite('conventions', () => {
     expect((await sdk.run(['shell', 'nonsense'])).exitCode).toBe(127);
   });
 
+  it('waits for a device that is not connected yet', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { done } = sdk.spawn(['device', 'wait', '--device', 'LATE', '--json']);
+    await sleep(500);
+    sdk.write({ devices: [phone(), phone({ serial: 'LATE' })] });
+    expect((await done).json).toMatchObject({ success: true, device: { id: 'LATE' } });
+    const never = await sdk.run(['device', 'wait', '--device', 'NEVER', '--timeout', '300ms', '--json']);
+    expect(never).toMatchObject({ json: failure('DEVICE_WAIT_TIMEOUT'), exitCode: 5 });
+  });
+
   it('gives up at --timeout', async () => {
     const sdk = new FakeSdk({ devices: [phone({ bootAt: Date.now() + 60_000 })] });
     const { json, exitCode } = await sdk.run(['device', 'wait', '--timeout', '500ms', '--json']);
@@ -648,6 +659,9 @@ suite('recording and mirroring', () => {
     const recording = () => sdk.calls('adb').some((call) => call.join(' ').includes('--time-limit 0 '));
     if (reason === 'SIGINT') {
       await vi.waitFor(() => expect(recording()).toBe(true), 10_000);
+      // Twice, as people do.
+      child.kill('SIGINT');
+      await sleep(80);
       child.kill('SIGINT');
     }
     const { json, exitCode } = await done;
@@ -677,11 +691,25 @@ suite('recording and mirroring', () => {
     expect(output.lastIndexOf('\u001b[?25h')).toBeGreaterThan(output.lastIndexOf('\u001b[?25l'));
   });
 
+  it('ends when the device is gone', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { child, done } = sdk.spawn(['screen', 'record', 'a.mp4', '--json']);
+    await vi.waitFor(
+      () => expect(sdk.calls('adb').some((call) => call.join(' ').includes('--time-limit 0 '))).toBe(true),
+      10_000,
+    );
+    await sleep(300);
+    sdk.write({ devices: [] });
+    child.kill('SIGINT');
+    expect((await done).json).toEqual(failure('DEVICE_NOT_FOUND'));
+    expect(existsSync(join(sdk.home, 'a.mp4'))).toBe(false);
+  });
+
   it('explains why it could not record', async () => {
     for (const [recorder, args, code, message] of [
       ['fails', [], 'SCREEN_CAPTURE_FAILED', 'unable to create video/avc codec'],
       ['incomplete', ['--duration', '1s'], 'SCREEN_CAPTURE_FAILED', 'incomplete'],
-      ['slow', ['--duration', '1s'], 'SCREEN_CAPTURE_FAILED', 'before there was anything'],
+      ['slow', ['--duration', '1s'], 'SCREEN_CAPTURE_FAILED', 'nothing was recorded'],
       ['old', ['--duration', '4m'], 'INVALID_ARGUMENT', 'three minutes'],
       ['old', ['--duration', 'soon'], 'INVALID_ARGUMENT', 'not a valid duration'],
       ['old', ['sdk'], 'FILE_WRITE_FAILED', 'It is a directory'],

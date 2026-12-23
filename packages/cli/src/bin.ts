@@ -1,12 +1,20 @@
 #!/usr/bin/env node
 import { main } from './program.ts';
 
+/** People press Ctrl-C twice out of habit. Only what comes later than this is impatience. */
+const SAME_PRESS_MS = 1000;
+
 const controller = new AbortController();
+let cancelledAt = 0;
 
 function cancel(): void {
-  // A second Ctrl-C means the user does not want to wait for a clean stop.
-  if (controller.signal.aborted) process.exit(130);
-  controller.abort();
+  if (!controller.signal.aborted) {
+    cancelledAt = performance.now();
+    controller.abort();
+    return;
+  }
+  // The user does not want to wait for a clean stop.
+  if (performance.now() - cancelledAt > SAME_PRESS_MS) process.exit(130);
 }
 process.on('SIGINT', cancel);
 process.on('SIGTERM', cancel);

@@ -46,7 +46,8 @@ On macOS and Windows, by CI on every push:
 - On macOS also every command against simulated tools, and tab completion in zsh and bash.
 
 On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
-commands, saving, listing, loading and deleting snapshots, finding and tapping elements, tab completion in zsh, and signing. The
+commands, saving, listing, loading and deleting snapshots, finding and tapping elements, recording the screen,
+tab completion in zsh, and signing. The
 desktop app was built, started, quit, and recovered from a crash there, and `install.sh` tried, but nobody has looked through its
 pages on a Mac yet.
 
@@ -54,12 +55,11 @@ Only against simulated tools (`packages/cli/test/integration`):
 
 - Physical devices, including unauthorised and offline ones.
 - Publishing to Google Play. The simulated server follows Google's documentation. Neither a real account nor a real app was used.
-- What `screen record` and `screen mirror` show. The recorder and scrcpy were started, stopped and interrupted for real, but the
-  emulator without hardware acceleration gives neither of them more than one frame.
 - `device connect` and `device pair`, installing split APKs, and choosing among APKs split by architecture.
 
 Not at all:
 
 - Emulators and devices on Windows. The desktop app is only built there.
+- Mirroring with scrcpy beyond starting and ending it. The emulator without hardware acceleration gives it no picture.
 - Signing with a Developer ID or on Windows, and notarisation.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.

@@ -297,7 +297,8 @@ export const deviceWait = defineCommand({
   path: ['device', 'wait'],
   summary: 'Wait until a device is ready for use.',
   description:
-    'Ready means that Android has booted and apps can be installed. Gives up after 5 minutes unless --timeout is set.',
+    'Ready means that Android has booted and apps can be installed. The device does not have to be connected yet. ' +
+    'Gives up after 5 minutes unless --timeout is set.',
   input: z.object({}),
   output: z.object({ device: deviceSchema }),
   usesDevice: true,
@@ -310,12 +311,14 @@ export const deviceWait = defineCommand({
     },
   ],
   run: async (context) => {
-    const device = await context.device();
-    await device.waitUntilReady({
-      timeout: context.options.timeout,
-      signal: context.signal,
-      onProgress: context.onProgress,
+    const { macaron, options, signal, onProgress } = context;
+    const timeout = await macaron.devices.waitUntilConnected(options.device, {
+      timeout: options.timeout,
+      signal,
+      onProgress,
     });
+    const device = await context.device();
+    await device.waitUntilReady({ timeout, signal, onProgress });
     return { device: device.summary };
   },
   render: ({ terminal }, { device }) => terminal.success(`${device.name} is ready`),
