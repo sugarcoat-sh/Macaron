@@ -8,7 +8,8 @@ git commit -am "Release 0.2.0" && git tag v0.2.0 && git push origin main v0.2.0
 ```
 
 The tag starts [`release.yml`](../.github/workflows/release.yml). It builds everything on each system, tries it, and makes a **draft**
-release. Nobody sees that until you look through it and publish it on GitHub. The files of a draft can be downloaded and tried first.
+release. Nobody sees that until you look through it and publish it on GitHub. Leave *Set as a pre-release* off,
+as `install.sh` only finds full releases unless it is given a version. The files of a draft can be downloaded and tried first.
 
 Starting the workflow by hand builds the same files without making a release.
 
@@ -52,11 +53,14 @@ npm only trusts a workflow for packages that exist, so the first version needs a
 
 1. Create the environment `npm` in the settings of the repository, with the secret `NPM_BOOTSTRAP_TOKEN`: a granular access token that
    may stage packages in the scope `@sugarcoat.sh`.
-2. Set the repository variable `PUBLISH_NPM` to `true`, and publish the GitHub release.
+2. Set the variable `PUBLISH_NPM` to `true`, and publish the GitHub release. It has to be a variable of the repository, not of the
+   environment, as it decides whether the job starts at all.
 3. Approve both packages under *Staged Packages* on npmjs.com, `@sugarcoat.sh/macaron-core` first, as the other one needs it.
 4. In the settings of each package, add this repository, `npm.yml` and the environment `npm` as a trusted publisher that may run
    `npm publish`. npm forgets a trusted publisher that does not publish within two days, so do this shortly before the second release.
 5. Delete `NPM_BOOTSTRAP_TOKEN`, here and on npm.
+
+If a release was published too early for this, start the workflow by hand with its tag.
 
 ## Homebrew
 

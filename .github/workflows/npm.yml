@@ -5,6 +5,15 @@ name: npm
 on:
   release:
     types: [published]
+  # For a release that was published before all of that was in place.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release, such as v0.2.0
+        required: true
+
+env:
+  RELEASE: ${{ github.event.release.tag_name || inputs.tag }}
 
 permissions:
   contents: read
@@ -19,14 +28,14 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.RELEASE }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
       - name: Compare the tag with the version
-        env:
-          TAG: ${{ github.event.release.tag_name }}
-        run: node scripts/version.ts --check "$TAG"
+        run: node scripts/version.ts --check "$RELEASE"
       - run: npm ci
       - run: npm run build
       - run: npx vitest run --project unit
@@ -35,8 +44,8 @@ jobs:
       - name: Publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_BOOTSTRAP_TOKEN }}
-          TAG: ${{ github.event.release.prerelease && 'next' || 'latest' }}
         run: |
+          case $RELEASE in *-*) tag=next ;; *) tag=latest ;; esac
           npm --version # Staging needs 11.15.0 or newer.
           command=(publish)
           if [ -n "$NODE_AUTH_TOKEN" ]; then command=(stage publish); fi
@@ -47,7 +56,7 @@ jobs:
               continue
             fi
             file=$(npm pack --workspace "packages/$directory" --pack-destination "$RUNNER_TEMP" | tail -n 1)
-            npm "${command[@]}" "$RUNNER_TEMP/$file" --access public --tag "$TAG"
+            npm "${command[@]}" "$RUNNER_TEMP/$file" --access public --tag "$tag"
             if [ -n "$NODE_AUTH_TOKEN" ]; then
               echo "Approve \`$package\` under Staged Packages on npmjs.com." >> "$GITHUB_STEP_SUMMARY"
             fi
