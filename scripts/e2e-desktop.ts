@@ -1,0 +1,167 @@
+/**
+ * Drives the packaged desktop application as a user would, with the backend that comes with it and simulated Android tools.
+ * Needs a Debian package, WebKitWebDriver (package webkit2gtk-driver) and a display, such as the one of xvfb-run.
+ *
+ *   xvfb-run node scripts/e2e-desktop.ts packages/desktop/src-tauri/target/release/bundle/deb/Macaron_0.1.0_amd64.deb
+ */
+import { execFileSync, spawn } from 'node:child_process';
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { APP, FakeSdk, phone } from '../packages/cli/test/integration/fake-sdk.ts';
+
+const [, , archive] = process.argv;
+if (!archive) throw new Error('Pass the .deb file to test.');
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
+const PORT = 4477;
+
+const sdk = new FakeSdk({ devices: [phone()] });
+const unpacked = join(sdk.home, 'unpacked');
+execFileSync('dpkg-deb', ['-x', archive, unpacked]);
+const binary = join(unpacked, 'usr/bin/macaron-desktop');
+const driver = spawn('WebKitWebDriver', [`--port=${PORT}`], {
+  env: {
+    ...sdk.env,
+    DISPLAY: process.env.DISPLAY,
+    XAUTHORITY: process.env.XAUTHORITY,
+    // Without these, Tauri does not let anything control the window.
+    TAURI_AUTOMATION: 'true',
+    TAURI_WEBVIEW_AUTOMATION: 'true',
+  },
+  stdio: 'inherit',
+});
+
+async function request(method: string, path: string, body?: unknown): Promise<unknown> {
+  const response = await fetch(`http://127.0.0.1:${PORT}${path}`, {
+    method,
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const { value } = (await response.json()) as { value: unknown };
+  if (!response.ok) throw new Error(`${path}: ${JSON.stringify(value)}`);
+  return value;
+}
+
+async function retry<T>(what: string, action: () => Promise<T>, timeout = 20_000): Promise<T> {
+  const end = Date.now() + timeout;
+  for (;;) {
+    try {
+      return await action();
+    } catch (error) {
+      if (Date.now() > end) throw new Error(`Gave up on: ${what}`, { cause: error });
+      await sleep(50);
+    }
+  }
+}
+
+let session = '';
+async function step(name: string, action: () => Promise<unknown>): Promise<void> {
+  const start = performance.now();
+  await action();
+  console.log(`ok ${((performance.now() - start) / 1000).toFixed(1).padStart(6)}s  ${name}`);
+}
+
+const byName = (name: string) =>
+  `//*[self::button or self::input][normalize-space()="${name}" or @aria-label="${name}"][not(@disabled)]`;
+const find = async (xpath: string) =>
+  ((await request('POST', `${session}/element`, { using: 'xpath', value: xpath })) as Record<string, string>)[
+    ELEMENT
+  ];
+const click = (name: string, scope = '') =>
+  retry(`click ${name}`, async () =>
+    request('POST', `${session}/element/${await find(scope + byName(name))}/click`, {}),
+  );
+/** Everything on the page. The driver has its own command for this, which leaves out texts that are cut off. */
+const text = async () =>
+  String(
+    await request('POST', `${session}/execute/sync`, {
+      script: 'return document.body.textContent',
+      args: [],
+    }),
+  );
+const sees = (expected: string) =>
+  retry(`see ${expected}`, async () => {
+    if (!(await text()).includes(expected)) throw new Error(await text());
+  });
+
+/** Ids of the running backends that belong to this build. */
+function backends(): number[] {
+  const command = `${join(dirname(binary), 'macaron')}\0rpc\0--stdio\0`;
+  return readdirSync('/proc')
+    .filter((name) => /^\d+$/.test(name))
+    .filter((id) => {
+      try {
+        return readFileSync(`/proc/${id}/cmdline`, 'utf8') === command;
+      } catch {
+        return false;
+      }
+    })
+    .map(Number);
+}
+
+try {
+  await step('starts, and finds the device', async () => {
+    const capabilities = { alwaysMatch: { 'webkitgtk:browserOptions': { binary, args: [] } } };
+    const { sessionId } = (await retry('start the application', () =>
+      request('POST', '/session', { capabilities }),
+    )) as { sessionId: string };
+    session = `/session/${sessionId}`;
+    await sees('Acme Fake Phone');
+    await sees('This computer');
+  });
+  await step('takes screenshots', async () => {
+    await click('Devices');
+    await retry('see the screen', () => find('//img[starts-with(@src, "data:image/png")]'));
+  });
+  await step('uninstalls after a confirmation', async () => {
+    await click('Applications');
+    await click(APP);
+    await click('App actions');
+    await click('Uninstall…');
+    await sees('Deletes all of its data permanently');
+    await click('Uninstall', '//dialog');
+    await sees(`Uninstalled ${APP}`);
+  });
+  await step('follows logs', async () => {
+    await click('Logs');
+    await sees('tick 10');
+  });
+  await step('has a frontend that can neither load nor run anything else', async () => {
+    const blocked = await request('POST', `${session}/execute/async`, {
+      script: `
+        const done = arguments[0];
+        const invoke = window.__TAURI_INTERNALS__.invoke;
+        const refused = (work) => work.then(() => false, () => true);
+        Promise.all([
+          refused(fetch('https://example.com')),
+          refused(invoke('plugin:opener|open_url', { url: 'https://example.com' })),
+          refused(invoke('plugin:opener|open_path', { path: '/etc/passwd' })),
+          refused(invoke('plugin:webview|create_webview_window', { options: { label: 'x', url: 'https://example.com' } })),
+          refused(invoke('backend_send', { message: '{}\\n{}' })),
+        ]).then(done);`,
+      args: [],
+    });
+    if (JSON.stringify(blocked) !== '[true,true,true,true,true]')
+      throw new Error(`Allowed: ${JSON.stringify(blocked)}`);
+  });
+  await step('recovers from a crash of the backend', async () => {
+    const [id, ...others] = backends();
+    if (!id || others.length > 0) throw new Error('There has to be exactly one backend.');
+    process.kill(id, 'SIGKILL');
+    await sees('Macaron stopped working');
+    await click('Start it again');
+    await sees('Logs');
+    await click('Overview');
+    await sees('Acme Fake Phone');
+  });
+  await step('ends its backend when it is closed', async () => {
+    await request('DELETE', session);
+    await retry('see it end', async () => {
+      if (backends().length > 0) throw new Error('It still runs.');
+    });
+  });
+  console.log('Passed.');
+} finally {
+  driver.kill();
+  await FakeSdk.cleanUp();
+}

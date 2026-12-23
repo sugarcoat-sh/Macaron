@@ -7,12 +7,10 @@
 | 3. Development workflows | Done, except scrcpy |
 | 4. Signing | Done |
 | 5. Agent integration | Done |
-| 6. Desktop application | Started: the backend, `macaron rpc` |
+| 6. Desktop application | Done, except mirroring at full speed |
 | 7. Distribution | Started: standalone builds, CI, tab completion |
 
 ## Next
-
-**Phase 6.** The Vue and Tauri application.
 
 **Phase 7.** Installers, code signing and notarisation, release workflow, Google Play publishing.
 
@@ -35,6 +33,7 @@ With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator
 - Installing `.aab` and `.apks` files with bundletool 1.18.3.
 - Following logs across an app restart, and watching devices.
 - Finding and tapping elements on the screen.
+- The desktop app: every page, tapping on the screen, both themes.
 - The MCP server with the official client, on both generations of the protocol, building and using an app.
 - The prompts, and tab completion in bash, zsh and fish, through a pseudo-terminal.
 - Signing keys in JKS and PKCS12 keystores, with passwords in GNOME Keyring, and without any credential store.

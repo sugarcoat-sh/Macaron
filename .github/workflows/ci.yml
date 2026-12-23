@@ -39,6 +39,35 @@ jobs:
         if: runner.os == 'Linux'
       - run: npm run standalone
 
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop/src-tauri
+      - name: Install WebKitGTK
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev webkit2gtk-driver xvfb
+      - run: npm ci
+      - run: npm run desktop:sidecar
+      # The Rust code includes the frontend, so that has to be there first.
+      - run: npm run build -w packages/desktop
+      - run: npm run desktop:test
+      - run: npm run tauri -w packages/desktop -- build --debug ${{ runner.os == 'Linux' && '--bundles deb' || '--no-bundle' }}
+      - run: xvfb-run node scripts/e2e-desktop.ts packages/desktop/src-tauri/target/debug/bundle/deb/*.deb
+        if: runner.os == 'Linux'
+
   # Started by hand only, because doing so accepts the Android SDK licence agreement for this run:
   # https://developer.android.com/studio/terms
   emulator:

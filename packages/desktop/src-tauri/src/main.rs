@@ -1,0 +1,64 @@
+//! The window around the web frontend, and the process that does the work.
+//!
+//! The frontend cannot start programs or read files. It can talk to the `macaron rpc` that comes with the application, whose
+//! methods are fixed, open file dialogs, and show a file in the file manager.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod backend;
+mod environment;
+
+use std::sync::Mutex;
+use std::time::Duration;
+
+use backend::{Backend, Event};
+use tauri::ipc::Channel;
+use tauri::{RunEvent, State};
+
+#[derive(Default)]
+struct Session(Mutex<Option<Backend>>);
+
+/// Starts the backend, replacing the one from before the page was reloaded or the backend crashed.
+#[tauri::command(async)]
+fn backend_start(session: State<'_, Session>, events: Channel<Event>) -> Result<(), String> {
+    let mut session = session.0.lock().map_err(|error| error.to_string())?;
+    if let Some(previous) = session.take() {
+        previous.stop(STOP_TIMEOUT);
+    }
+    let command = environment::backend_command().map_err(|error| error.to_string())?;
+    // Sending fails once the page is gone. Nobody is left to tell, then.
+    let backend = Backend::start(command, move |event| drop(events.send(event)))
+        .map_err(|error| format!("Could not start the backend: {error}"))?;
+    *session = Some(backend);
+    Ok(())
+}
+
+/// Passes on one message of the protocol.
+#[tauri::command(async)]
+fn backend_send(session: State<'_, Session>, message: String) -> Result<(), String> {
+    let mut session = session.0.lock().map_err(|error| error.to_string())?;
+    let backend = session.as_mut().ok_or("The backend is not running.")?;
+    backend.send(&message).map_err(|error| error.to_string())
+}
+
+/// How long the backend has to cancel what it is doing.
+const STOP_TIMEOUT: Duration = Duration::from_secs(5);
+
+fn main() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .manage(Session::default())
+        .invoke_handler(tauri::generate_handler![backend_start, backend_send])
+        .build(tauri::generate_context!())
+        .expect("could not start the application")
+        .run(|app, event| {
+            if let RunEvent::Exit = event {
+                use tauri::Manager;
+                let backend = app.state::<Session>().0.lock().ok().and_then(|mut session| session.take());
+                if let Some(backend) = backend {
+                    backend.stop(STOP_TIMEOUT);
+                }
+            }
+        });
+}

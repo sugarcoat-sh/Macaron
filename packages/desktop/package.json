@@ -1,0 +1,30 @@
+{
+  "name": "@sugarcoat.sh/macaron-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The desktop application of Macaron.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "node scripts/typecheck.js && vite build",
+    "typecheck": "node scripts/typecheck.js",
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.5",
+    "vue-tsc": "^3.4.4"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.95.0",
+    "@sugarcoat.sh/macaron": "0.1.0",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "vue": "^3.5.48"
+  }
+}

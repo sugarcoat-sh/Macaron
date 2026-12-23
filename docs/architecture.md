@@ -1,8 +1,10 @@
 # Architecture
 
 ```text
+packages/desktop                            Tauri and Vue, talks to `macaron rpc`
+      │
 packages/cli   @sugarcoat.sh/macaron        definitions of commands, prompts, output, MCP and RPC servers
-      │                                     (later: desktop app, next to it)
+      │
 packages/core  @sugarcoat.sh/macaron-core   everything Macaron knows about Android
       │
 adb, emulator, avdmanager, Android CLI, aapt2, Gradle, bundletool, apksigner, jarsigner, keytool
@@ -32,7 +34,7 @@ objects, and tests check that every example parses. So is what the Tab key offer
 
 **Two packages, not eleven.** The specification proposes separate packages for adb, sdk, emulator, types and so on, and also
 asks not to create boundaries without a purpose. Those parts are always used together and share internals, so they are modules
-of core. The desktop app will be a package, since it is a separate product.
+of core. The desktop app is a package, since it is a separate product.
 
 **The MCP server is part of the CLI.** The commands already have schemas, descriptions and a flag for what is destructive, and an agent
 should get the same behaviour as a person. So `mcp.ts` offers a selection of them as tools instead of defining its own. It needs no

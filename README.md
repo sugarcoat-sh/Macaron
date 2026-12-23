@@ -20,7 +20,7 @@ macaron sign app-release-unsigned.apk --key release
 Leave out an argument and Macaron asks. Add `--json` and it never does.
 
 > **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, the user interface, signing and
-> the MCP server work today. Publishing and the desktop app do not exist yet. See the [roadmap](docs/roadmap.md), which also lists
+> the MCP server work today, and the desktop app can be built from source. Publishing to Google Play does not exist yet. See the [roadmap](docs/roadmap.md), which also lists
 > [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
 
 ## Install
@@ -74,6 +74,15 @@ macaron completion install                      # zsh, bash and fish. "macaron s
 
 Tab then completes commands and options, and also the names of your devices, emulators, installed apps and keys. For PowerShell, add
 `macaron completion script powershell | Out-String | Invoke-Expression` to your `$PROFILE`.
+
+## Desktop application
+
+The same in a window, with the screen of your device, live logs, a file browser, and drag and drop. It is built with Tauri and Vue, and
+is not a browser in disguise. See [docs/desktop.md](docs/desktop.md).
+
+```bash
+npm run desktop:build                           # needs Rust, see docs/desktop.md
+```
 
 ## Using the screen
 
