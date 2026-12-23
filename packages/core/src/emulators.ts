@@ -1,5 +1,5 @@
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { basename, dirname, join } from 'node:path';
 import type { Adb } from './adb.ts';
 import { type Config, stateDirectory } from './config.ts';
@@ -144,11 +144,24 @@ export function snapshotResult(log: string, snapshot: string): 'loaded' | 'faile
   return log.includes(`Successfully loaded snapshot '${snapshot}'`) ? 'loaded' : undefined;
 }
 
-async function portIsFree(port: number): Promise<boolean> {
+/**
+ * Looks without claiming the port, even for a moment: an emulator that wants it just then would run without it. Windows
+ * is the exception, as it keeps ports for itself that nothing answers on.
+ */
+async function portIsFree(port: number, platform: NodeJS.Platform): Promise<boolean> {
   return new Promise((resolve) => {
-    const server = createServer();
-    server.once('error', () => resolve(false));
-    server.listen({ port, host: '127.0.0.1', exclusive: true }, () => server.close(() => resolve(true)));
+    if (platform === 'win32') {
+      const server = createServer();
+      server.once('error', () => resolve(false));
+      server.listen({ port, host: '127.0.0.1', exclusive: true }, () => server.close(() => resolve(true)));
+      return;
+    }
+    const socket = connect({ port, host: '127.0.0.1' });
+    socket.once('error', () => resolve(true));
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(false);
+    });
   });
 }
 
@@ -608,10 +621,11 @@ export class Emulators {
   }
 
   async #freePort(taken: ReadonlySet<number>): Promise<number> {
+    const { platform } = this.#host;
     for (let port = FIRST_PORT; port <= LAST_PORT; port += 2) {
       if (taken.has(port)) continue;
       // The emulator uses a pair: the console port, and the next one for ADB.
-      if ((await portIsFree(port)) && (await portIsFree(port + 1))) return port;
+      if ((await portIsFree(port, platform)) && (await portIsFree(port + 1, platform))) return port;
     }
     throw new MacaronError('EMULATOR_START_FAILED', 'Every emulator port is in use.', {
       suggestion: 'Stop an emulator with "macaron emulator stop".',
@@ -713,7 +727,7 @@ export class Emulators {
         // Asking the emulator for its name proves that this port is ours and not another emulator's.
         if (!exited && (await readAvdName(this.#adb, serial, signal)) === name) break;
         if (exited) {
-          if (!(await portIsFree(port))) return 'port-taken';
+          if (!(await portIsFree(port, platform))) return 'port-taken';
           throw await this.#exitError(name, logFile);
         }
         if (performance.now() > deadline) {
