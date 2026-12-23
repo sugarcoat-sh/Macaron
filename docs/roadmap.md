@@ -8,11 +8,11 @@
 | 4. Signing | Done |
 | 5. Agent integration | Done |
 | 6. Desktop application | Done |
-| 7. Distribution | Ready for a first release, see [Releasing](releasing.md) |
+| 7. Distribution | Done. Released on GitHub and npm, not in a Homebrew tap yet |
 
 ## Next
 
-**Phase 7.** The first release.
+**A Homebrew tap**, so that `brew install` works.
 
 **Later.** Showing the video of scrcpy inside the desktop app, which opens it in a window of its own for now.
 

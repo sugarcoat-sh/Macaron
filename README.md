@@ -20,21 +20,19 @@ macaron sign app-release-unsigned.apk --key release
 Leave out an argument and Macaron asks. Add `--json` and it never does.
 
 > **Status: early.** Setup, devices, emulators, Gradle builds, apps, files, ports, logs, screenshots, the user interface, signing and
-> the MCP server work today, and the desktop app can be built from source. Publishing to Google Play has only been tested against a
+> the MCP server and the desktop app work today. Publishing to Google Play has only been tested against a
 > simulated server. See the [roadmap](docs/roadmap.md), which also lists
 > [what has and has not been tested](docs/roadmap.md#what-has-been-tested).
 
 ## Install
 
-There is no release yet, so for now it is built from source, with Node.js 24 or newer:
-
 ```bash
-npm install
-npm run build
-npm link --workspace @sugarcoat.sh/macaron      # puts "macaron" on your PATH
+curl -fsSL https://raw.githubusercontent.com/sugarcoat-sh/Macaron/main/scripts/install.sh | sh     # macOS and Linux
+npm install --global @sugarcoat.sh/macaron                                                         # with Node.js 24 or newer
 ```
 
-[Getting started](docs/getting-started.md) shows the other ways, for when there is one, and leads from nothing to a running app.
+The desktop app, and the command line tool for Windows, are on the [releases page](https://github.com/sugarcoat-sh/Macaron/releases/latest).
+[Getting started](docs/getting-started.md) has the details, and leads from nothing to a running app.
 
 Then run `macaron setup`. It uses the Android SDK and Java you already have, installs what is missing, and can be run again after
 an interruption. `macaron setup --dry-run` shows what it would do. Downloads are checked against the checksums Google and

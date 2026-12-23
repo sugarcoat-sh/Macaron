@@ -2,8 +2,6 @@
 
 ## Install
 
-> There is no release yet, so the first three ways work once there is one. Until then, build it [from source](#from-source).
-
 **macOS and Linux**, for the current user, without Node.js:
 
 ```bash

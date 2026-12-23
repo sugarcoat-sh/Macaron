@@ -28,8 +28,6 @@ jobs:
       - run: macaron build --release --format aab
 ```
 
-This works once [version 0.0.1 is released](getting-started.md#install).
-
 ## On an emulator
 
 ```yaml

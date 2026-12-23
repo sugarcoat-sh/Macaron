@@ -46,21 +46,20 @@ The Windows builds are not signed, so SmartScreen warns people who download them
 
 ## npm
 
-Publishing the GitHub release starts [`npm.yml`](../.github/workflows/npm.yml), which does nothing until the repository variable
-`PUBLISH_NPM` is `true`. It works like the one of Butter.
+Publishing the GitHub release starts [`npm.yml`](../.github/workflows/npm.yml), which publishes both packages. npm trusts that
+workflow, in the environment `npm`, so there is no token to keep. If a release was missed, start the workflow by hand with its tag.
 
-npm only trusts a workflow for packages that exist, so the first version needs a token:
+It only runs while the variable `PUBLISH_NPM` is `true`. That has to be a variable of the repository, not of the environment, as it
+decides whether the job starts at all.
 
-1. Create the environment `npm` in the settings of the repository, with the secret `NPM_BOOTSTRAP_TOKEN`: a granular access token that
-   may stage packages in the scope `@sugarcoat.sh`.
-2. Set the variable `PUBLISH_NPM` to `true`, and publish the GitHub release. It has to be a variable of the repository, not of the
-   environment, as it decides whether the job starts at all.
-3. Approve both packages under *Staged Packages* on npmjs.com, `@sugarcoat.sh/macaron-core` first, as the other one needs it.
-4. In the settings of each package, add this repository, `npm.yml` and the environment `npm` as a trusted publisher that may run
-   `npm publish`. npm forgets a trusted publisher that does not publish within two days, so do this shortly before the second release.
-5. Delete `NPM_BOOTSTRAP_TOKEN`, here and on npm.
+npm only trusts a workflow for packages that exist, so a new package needs a token for its first version:
 
-If a release was published too early for this, start the workflow by hand with its tag.
+1. Add the secret `NPM_BOOTSTRAP_TOKEN` to the environment `npm`: a granular access token that may stage packages in the scope
+   `@sugarcoat.sh`.
+2. Publish the GitHub release, and approve the package under *Staged Packages* on npmjs.com. If others need it, approve it first.
+3. In the settings of the package, add this repository, `npm.yml` and the environment `npm` as a trusted publisher that may run
+   `npm publish`. npm forgets a trusted publisher that does not publish within two days, so do this shortly before the next release.
+4. Delete `NPM_BOOTSTRAP_TOKEN`, here and on npm.
 
 ## Homebrew
 
