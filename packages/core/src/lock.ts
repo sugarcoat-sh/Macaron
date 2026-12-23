@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { link, mkdir, rename, rm, writeFile } from 'node:fs/promises';
+import { link, mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { throwIfAborted } from './errors.ts';
 import { readTextIfExists, sleep } from './util.ts';
@@ -12,7 +12,11 @@ import { readTextIfExists, sleep } from './util.ts';
  * without an init process. The Android emulator mistakes it for a running one and refuses to start.
  */
 export async function lockOwner(file: string): Promise<'none' | 'running' | 'defunct'> {
-  const pid = Number.parseInt((await readTextIfExists(file)) ?? '', 10);
+  return stateOf((await readTextIfExists(file)) ?? '');
+}
+
+async function stateOf(content: string): Promise<'none' | 'running' | 'defunct'> {
+  const pid = Number.parseInt(content, 10);
   if (!(pid > 0)) return 'none';
   try {
     process.kill(pid, 0);
@@ -42,14 +46,9 @@ export async function withLock<T>(
   let waited = false;
   for (;;) {
     throwIfAborted(options.signal);
-    try {
-      await writeFile(file, `${process.pid}\n`, { flag: 'wx' });
-      break;
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-    }
+    if (await claim(file)) break;
     if ((await lockOwner(file)) !== 'running') {
-      // A lock is empty for a moment after being created. Look again before calling it abandoned.
+      // Without links, a lock is empty for a moment after being created. Look again before calling it abandoned.
       await sleep(100, options.signal);
       if ((await lockOwner(file)) !== 'running') await discard(file);
       continue;
@@ -65,14 +64,48 @@ export async function withLock<T>(
   }
 }
 
-/** Removes an abandoned lock, unless another process has replaced it with its own in the meantime. */
-async function discard(file: string): Promise<void> {
-  const moved = `${file}.${randomBytes(4).toString('hex')}`;
+/** Creates a file that names this process, unless there is one already. */
+async function claim(file: string): Promise<boolean> {
+  // Written elsewhere first, so that nobody ever sees it empty.
+  const complete = `${file}.${randomBytes(4).toString('hex')}`;
+  await writeFile(complete, `${process.pid}\n`);
   try {
-    await rename(file, moved);
-  } catch {
+    await link(complete, file);
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    // Some file systems have no links.
+    return writeFile(file, `${process.pid}\n`, { flag: 'wx' }).then(
+      () => true,
+      (reason) => {
+        if ((reason as NodeJS.ErrnoException).code === 'EEXIST') return false;
+        throw reason;
+      },
+    );
+  } finally {
+    await rm(complete, { force: true });
+  }
+}
+
+/** Longer than discarding a lock ever takes. */
+const DISCARD_TIMEOUT_MS = 10_000;
+
+/**
+ * Removes an abandoned lock. Only one process may do so at a time. Otherwise, one could find it abandoned, and by the time it
+ * removes it, remove the lock of a process that was faster.
+ */
+async function discard(file: string): Promise<void> {
+  const guard = `${file}.discard`;
+  if (!(await claim(guard))) {
+    const age = Date.now() - ((await stat(guard).catch(() => undefined))?.mtimeMs ?? Date.now());
+    if (age > DISCARD_TIMEOUT_MS) await rm(guard, { force: true });
     return;
   }
-  if ((await lockOwner(moved)) === 'running') await link(moved, file).catch(() => {});
-  await rm(moved, { force: true });
+  try {
+    // One that is gone was not abandoned, but given back. Someone else may be taking it right now.
+    const content = await readTextIfExists(file);
+    if (content !== undefined && (await stateOf(content)) !== 'running') await rm(file, { force: true });
+  } finally {
+    await rm(guard, { force: true });
+  }
 }
