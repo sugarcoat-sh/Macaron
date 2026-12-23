@@ -1,5 +1,6 @@
 /** The whole frontend, with the real backend and simulated Android tools. Only the native side is replaced. */
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
+import { once } from 'node:events';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,9 +67,14 @@ beforeEach(() => {
   localStorage.clear();
   started = 0;
 });
-afterEach(() => {
+afterEach(async () => {
   app.unmount();
-  child?.kill('SIGKILL');
+  // Until its backend has ended, this application would talk to that of the next test.
+  if (child?.exitCode === null && child.signalCode === null) {
+    const ended = once(child, 'close');
+    child.kill('SIGKILL');
+    await ended;
+  }
 });
 afterAll(() => FakeSdk.cleanUp());
 

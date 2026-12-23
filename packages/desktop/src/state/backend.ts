@@ -30,7 +30,10 @@ export async function connect(): Promise<void> {
   // Messages have to arrive in order, which separate calls into the native side do not promise.
   let queue = Promise.resolve();
   const current = new RpcClient((line) => {
-    queue = queue.then(() => sendToBackend(line)).catch((error) => stop(String(error)));
+    queue = queue
+      // What still waits when the backend ends is not for the one that takes its place, where its number means another call.
+      .then(() => (client === current && backend.state !== 'stopped' ? sendToBackend(line) : undefined))
+      .catch((error) => stop(String(error)));
   });
   client = current;
   const stop = (problem: string) => {
