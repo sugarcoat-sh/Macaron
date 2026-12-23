@@ -20,6 +20,7 @@ import EmptyState from './components/EmptyState.vue';
 import NoticeList from './components/NoticeList.vue';
 import QuestionDialog from './components/QuestionDialog.vue';
 import TaskList from './components/TaskList.vue';
+import { onOpenSettings } from './native.ts';
 import { backend, connect } from './state/backend.ts';
 import { questions } from './state/dialogs.ts';
 import { dragging, dropTarget, listenForDrops } from './state/drop.ts';
@@ -68,15 +69,15 @@ function onKey(event: KeyboardEvent): void {
 }
 
 applyTheme();
-let stopListening: (() => void) | undefined;
+const listeners: (() => void)[] = [];
 onMounted(async () => {
   window.addEventListener('keydown', onKey);
   void connect();
-  stopListening = await listenForDrops();
+  listeners.push(await listenForDrops(), await onOpenSettings(() => go('settings')));
 });
 onScopeDispose(() => {
   window.removeEventListener('keydown', onKey);
-  stopListening?.();
+  for (const stop of listeners) stop();
 });
 </script>
 
@@ -108,7 +109,9 @@ onScopeDispose(() => {
           <div><button type="button" class="primary" @click="connect">Start it again</button></div>
         </div>
       </EmptyState>
-      <component :is="PAGES[currentView].view" v-else-if="backend.state === 'ready'" :key="currentView" />
+      <!-- On macOS, the shell's environment is read first, which can take seconds. -->
+      <EmptyState v-else-if="backend.state === 'connecting'" class="late" title="Starting…" />
+      <component :is="PAGES[currentView].view" v-else :key="currentView" />
     </main>
     <CommandPalette v-if="palette" @close="palette = false" />
     <QuestionDialog v-if="questions[0]" :key="questions[0].key" :question="questions[0]" />
@@ -169,6 +172,16 @@ main {
   min-height: 0;
   overflow: hidden;
   background: var(--surface);
+}
+
+.late {
+  animation: appear 0.2s 0.4s backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 pre {

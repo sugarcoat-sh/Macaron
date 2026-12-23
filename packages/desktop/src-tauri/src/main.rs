@@ -44,11 +44,37 @@ fn backend_send(session: State<'_, Session>, message: String) -> Result<(), Stri
 /// How long the backend has to cancel what it is doing.
 const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// Mac users look for settings in the menu named after the application.
+#[cfg(target_os = "macos")]
+fn add_settings_to_menu(app: &tauri::AppHandle) -> tauri::Result<()> {
+    use tauri::Emitter;
+    use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+
+    let menu = Menu::default(app)?;
+    if let Some(about) = menu.items()?.first().and_then(|item| item.as_submenu()) {
+        let settings = MenuItem::with_id(app, "settings", "Settings…", true, Some("Cmd+,"))?;
+        about.insert_items(&[&settings, &PredefinedMenuItem::separator(app)?], 2)?;
+    }
+    app.set_menu(menu)?;
+    app.on_menu_event(|app, event| {
+        if event.id() == "settings" {
+            let _ = app.emit("open-settings", ());
+        }
+    });
+    Ok(())
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(Session::default())
+        .setup(|app| {
+            #[cfg(target_os = "macos")]
+            add_settings_to_menu(app.handle())?;
+            let _ = app;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![backend_start, backend_send])
         .build(tauri::generate_context!())
         .expect("could not start the application")

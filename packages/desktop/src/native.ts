@@ -1,5 +1,6 @@
 /** Everything the frontend needs from outside of the web view. Tests replace this module. */
 import { Channel, invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import { openUrl, revealItemInDir } from '@tauri-apps/plugin-opener';
@@ -61,4 +62,9 @@ export async function onDrop(listener: (event: DropEvent) => void): Promise<() =
     if (payload.type === 'drop') listener({ type: 'drop', paths: payload.paths });
     else listener({ type: payload.type === 'leave' ? 'leave' : 'over' });
   });
+}
+
+/** Settings, in the menu that applications have on macOS. */
+export async function onOpenSettings(listener: () => void): Promise<() => void> {
+  return listen('open-settings', listener);
 }

@@ -21,8 +21,8 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -43,11 +43,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # The oldest Ubuntu there is, as programs only run on systems as new as the one they were built on.
+        os: [ubuntu-22.04, macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
@@ -64,9 +65,17 @@ jobs:
       # The Rust code includes the frontend, so that has to be there first.
       - run: npm run build -w packages/desktop
       - run: npm run desktop:test
-      - run: npm run tauri -w packages/desktop -- build --debug ${{ runner.os == 'Linux' && '--bundles deb' || '--no-bundle' }}
+      - run: npm run tauri -w packages/desktop -- build --debug ${{ runner.os == 'Linux' && '--bundles deb' || runner.os == 'macOS' && '--bundles app' || '--no-bundle' }}
       - run: xvfb-run node scripts/e2e-desktop.ts packages/desktop/src-tauri/target/debug/bundle/deb/*.deb
         if: runner.os == 'Linux'
+      # macOS calls a downloaded application damaged if its signature does not match, even without an identity.
+      - name: Verify the signature
+        if: runner.os == 'macOS'
+        run: |
+          app=packages/desktop/src-tauri/target/debug/bundle/macos/Macaron.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign --display --entitlements - "$app/Contents/MacOS/macaron"
+          "$app/Contents/MacOS/macaron" --version
 
   # Started by hand only, because doing so accepts the Android SDK licence agreement for this run:
   # https://developer.android.com/studio/terms
@@ -77,12 +86,12 @@ jobs:
     env:
       IMAGE: system-images;android-35;default;x86_64
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: 21

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ChevronsUpDown, Smartphone } from '@lucide/vue';
+import { backend } from '../state/backend.ts';
 import { currentDevice, devices, selectDevice } from '../state/devices.ts';
 import StatusBadge from './StatusBadge.vue';
 </script>
@@ -9,7 +10,7 @@ import StatusBadge from './StatusBadge.vue';
   <label class="picker" :class="{ empty: !currentDevice }">
     <Smartphone :size="18" :stroke-width="1.7" />
     <span class="spread">
-      <span class="name ellipsis">{{ currentDevice?.name ?? 'No device' }}</span>
+      <span class="name ellipsis">{{ currentDevice?.name ?? (backend.state === 'connecting' ? 'Starting…' : 'No device') }}</span>
       <StatusBadge v-if="currentDevice" :status="currentDevice.status" />
     </span>
     <ChevronsUpDown v-if="devices.list.length > 1" :size="14" />

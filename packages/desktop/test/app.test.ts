@@ -27,6 +27,7 @@ vi.mock('../src/native.ts', () => ({
     drop = listener;
     return () => {};
   },
+  onOpenSettings: async () => () => {},
   pickFile: async () => picked ?? null,
   pickFiles: async () => (picked ? [picked] : []),
   pickDirectory: async () => picked ?? null,

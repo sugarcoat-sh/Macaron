@@ -47,7 +47,9 @@
     "publisher": "Sugarcoat",
     "copyright": "MIT licence",
     "macOS": {
-      "minimumSystemVersion": "13.5"
+      "minimumSystemVersion": "13.5",
+      "signingIdentity": "-",
+      "entitlements": "entitlements.plist"
     }
   }
 }
