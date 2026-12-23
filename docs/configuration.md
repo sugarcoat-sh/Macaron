@@ -25,7 +25,7 @@ Values are taken from the first of these that has one:
 
 ```json
 {
-  "$schema": "https://raw.githubusercontent.com/sugarcoat-sh/macaron/main/schemas/macaron.config.schema.json",
+  "$schema": "https://raw.githubusercontent.com/sugarcoat-sh/Macaron/main/schemas/macaron.config.schema.json",
   "project": { "directory": "apps/mobile" },
   "build": { "variant": "freeDebug" },
   "emulator": { "default": "pixel-9" },
@@ -34,8 +34,6 @@ Values are taken from the first of these that has one:
 ```
 
 `macaron config init` creates this file for a project. It belongs in version control.
-
-The schema address only works once the repository is public. Until then, point `$schema` at `schemas/macaron.config.schema.json`.
 
 - Relative paths are relative to the file they are in.
 - Unknown keys are ignored, and listed by `macaron config inspect` and `macaron doctor`.

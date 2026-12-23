@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -33,7 +34,10 @@ jobs:
         if: runner.os == 'Linux'
       - run: npm run standalone
 
+  # Started by hand only, because doing so accepts the Android SDK licence agreement for this run:
+  # https://developer.android.com/studio/terms
   emulator:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -55,8 +59,6 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - run: npm ci
       - run: npm run build
-      # Merging this workflow means accepting the Android SDK licence agreement for CI:
-      # https://developer.android.com/studio/terms
       - run: npm run macaron -- sdk install platform-tools emulator "platforms;android-36" "build-tools;36.0.0" "$IMAGE" --accept-licenses
       - run: npm run macaron -- doctor --strict
       - run: npm run macaron -- emulator create ci --image "$IMAGE"
