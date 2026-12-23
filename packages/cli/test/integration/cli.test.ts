@@ -1,14 +1,35 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { lockOwner } from '../../../core/src/lock.ts';
-import { APP, FakeSdk, IMAGE, phone } from './fake-sdk.ts';
+import { APP, type FakeDevice, FakeSdk, IMAGE, phone } from './fake-sdk.ts';
 
 const failure = (code: string) => ({ success: false, error: expect.objectContaining({ code }) });
 
 afterAll(() => FakeSdk.cleanUp());
+
+/** For what a test brings about itself, rather than having it happen at some time that a slow computer may miss. */
+const NEVER_MS = 3_600_000;
+
+/** Waits until a process has printed something from now on. */
+async function prints(stream: Readable | null, text: string): Promise<void> {
+  let output = '';
+  await new Promise<void>((resolve, reject) => {
+    const read = (chunk: Buffer) => {
+      output += chunk;
+      if (output.includes(text)) finish(resolve);
+    };
+    const end = () => finish(() => reject(new Error(`It ended without printing ${text}: ${output}`)));
+    const finish = (settle: () => void) => {
+      stream?.off('data', read).off('close', end);
+      settle();
+    };
+    stream?.on('data', read).once('close', end);
+  });
+}
 
 /** The fake tools are shell scripts. */
 const suite = describe.skipIf(process.platform === 'win32').concurrent;
@@ -115,21 +136,23 @@ suite('devices', () => {
   });
 
   it('streams connection events, including the end of a boot', async () => {
-    const sdk = new FakeSdk({ devices: [phone({ bootAt: Date.now() + 1500 })] });
-    const { done } = sdk.spawn(['device', 'watch', '--json', '--timeout', '6s']);
-    setTimeout(() => sdk.write({ devices: [] }), 4500);
-    const { stdout, exitCode } = await done;
-    const events = stdout
+    const sdk = new FakeSdk({ devices: [phone({ bootAt: Date.now() + NEVER_MS })] });
+    const { child, done } = sdk.spawn(['device', 'watch', '--json']);
+    await prints(child.stdout, '"connected"');
+    sdk.write({ devices: [phone()] });
+    await prints(child.stdout, '"changed"');
+    sdk.write({ devices: [] });
+    await prints(child.stdout, '"disconnected"');
+    child.kill('SIGINT');
+    const events = (await done).stdout
       .trim()
       .split('\n')
       .map((line) => JSON.parse(line));
-    expect(events.map((event) => [event.type, event.device?.status])).toEqual([
+    expect(events.slice(0, 3).map((event) => [event.type, event.device?.status])).toEqual([
       ['connected', 'booting'],
       ['changed', 'ready'],
       ['disconnected', 'disconnected'],
-      ['end', undefined],
     ]);
-    expect(exitCode).toBe(0);
   });
 });
 
@@ -273,24 +296,27 @@ suite('emulators', () => {
   });
 
   it('starts, waits for Android rather than ADB, reuses and stops', async () => {
-    const sdk = new FakeSdk({ emulator: { adbAfter: 300, bootAfter: 1500, servicesAfter: 5000 } });
+    const sdk = new FakeSdk({
+      emulator: { adbAfter: 300, bootAfter: NEVER_MS, servicesAfter: NEVER_MS },
+    });
     await create(sdk, 'pixel');
-    const started = performance.now();
-    const { json, stderr } = await sdk.run([
-      'emulator',
-      'start',
-      'pixel',
-      '--wait',
-      '--headless',
-      '--json',
-      '--verbose',
-    ]);
-    const elapsed = performance.now() - started;
+    const start = ['emulator', 'start', 'pixel', '--wait', '--headless', '--json', '--verbose'];
+    const { child, done } = sdk.spawn(start);
+    const change = (values: Partial<FakeDevice>) => {
+      const state = sdk.read();
+      Object.assign(state.devices[0] ?? {}, values);
+      sdk.write(state);
+    };
+    await prints(child.stderr, '"booting"');
+    change({ bootAt: 0 });
+    // Not ready yet, although the boot is over.
+    await prints(child.stderr, '"starting-services"');
+    change({ servicesAt: 0 });
+    const { json, stderr } = await done;
     expect(json).toMatchObject({
       success: true,
       device: { name: 'pixel', apiLevel: 36, status: 'ready', kind: 'emulator' },
     });
-    expect(elapsed).toBeGreaterThan(4900);
     const stages = stderr
       .trim()
       .split('\n')
