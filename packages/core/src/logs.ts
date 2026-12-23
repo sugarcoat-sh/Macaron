@@ -50,7 +50,12 @@ export interface LogOptions {
 export interface LogStreamOptions extends LogOptions {
   /** Keep waiting for new entries once existing ones have been read. Defaults to true. */
   follow?: boolean;
+  /** Start with this many of the newest existing entries. Defaults to all of them. */
+  limit?: number;
 }
+
+/** Entries of different processes can be out of order by a few milliseconds. */
+const OVERLAP_MS = 1000;
 
 /** Whether a uid column (`10123`, `u0_a123` or `system`) belongs to one of the given names. */
 function matchesUid(entry: LogEntry, uids: ReadonlySet<string>): boolean {
@@ -87,19 +92,54 @@ export class Logs {
     return new Set([String(uid), ...(/^\w+$/.test(label) ? [label] : [])]);
   }
 
+  /** Seconds since 1970 on the device, which can differ from this computer's. */
+  async #clock(signal?: AbortSignal): Promise<number> {
+    return Number((await this.#context.adb.shell(this.#device.id, 'date +%s', { signal })).trim());
+  }
+
   /**
    * Yields log entries as they arrive, starting with those still held by the device. Nothing is buffered:
    * a slow consumer slows down logcat instead.
    */
   async *stream(options: LogStreamOptions = {}): AsyncGenerator<LogEntry, void, void> {
+    const { signal, follow = true, limit } = options;
+    if (limit === undefined || !follow) {
+      yield* this.#read(options);
+      return;
+    }
+    // logcat can start with its newest lines, but counts those that do not match as well. So this reads everything there
+    // is, then follows from shortly before its end, and leaves out what it has seen.
+    const start = await this.#clock(signal);
+    const existing: LogEntry[] = [];
+    for await (const entry of this.#read({ ...options, follow: false })) existing.push(entry);
+    const latest = existing.reduce(
+      (time, entry) => Math.max(time, Date.parse(entry.timestamp)),
+      start * 1000,
+    );
+    const resume = existing.length === 0 ? latest : latest - OVERLAP_MS;
+    const seen = new Map<string, number>();
+    for (const entry of existing) {
+      if (Date.parse(entry.timestamp) < resume) continue;
+      const key = JSON.stringify(entry);
+      seen.set(key, (seen.get(key) ?? 0) + 1);
+    }
+    yield* existing.slice(-limit);
+    for await (const entry of this.#read({ ...options, since: undefined, from: resume / 1000 })) {
+      if (Date.parse(entry.timestamp) < resume) continue;
+      const key = JSON.stringify(entry);
+      const count = seen.get(key) ?? 0;
+      if (count === 0) yield entry;
+      else seen.set(key, count - 1);
+    }
+  }
+
+  async *#read(options: LogStreamOptions & { from?: number }): AsyncGenerator<LogEntry, void, void> {
     const { signal, follow = true } = options;
     const uids = options.app === undefined ? undefined : await this.#appUids(options.app, signal);
     const args = ['logcat', '-v', 'threadtime', '-v', 'epoch', '-v', 'uid'];
-    if (options.since !== undefined) {
-      // Measured on the device's clock, which can differ from this computer's.
-      const now = Number((await this.#context.adb.shell(this.#device.id, 'date +%s', { signal })).trim());
-      args.push('-T', `${(now - options.since / 1000).toFixed(3)}`);
-    }
+    const from =
+      options.since === undefined ? options.from : (await this.#clock(signal)) - options.since / 1000;
+    if (from !== undefined) args.push('-T', from.toFixed(3));
     if (!follow) args.push('-d');
     if (options.pid !== undefined) args.push(`--pid=${options.pid}`);
     const minimum = LOG_LEVELS.indexOf(options.level ?? 'verbose');

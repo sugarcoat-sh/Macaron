@@ -498,6 +498,8 @@ suite('logs and screen', () => {
       '--app',
       APP,
       '--follow',
+      '--lines',
+      '1',
       '--json',
       '--timeout',
       '3s',
@@ -507,6 +509,9 @@ suite('logs and screen', () => {
       .split('\n')
       .map((line) => JSON.parse(line));
     expect(events.length).toBeGreaterThan(5);
+    // The newest entry there was, once, and then the new ones.
+    const messages = events.slice(0, 3).map(({ entry }) => entry.message);
+    expect(messages).toEqual([expect.not.stringMatching(/^tick/), 'tick 0', 'tick 1']);
     expect(events.at(-2)).toMatchObject({ type: 'log', entry: { message: expect.stringMatching(/^tick/) } });
     expect(events.at(-1)).toEqual({ type: 'end', success: true });
     expect(exitCode).toBe(0);

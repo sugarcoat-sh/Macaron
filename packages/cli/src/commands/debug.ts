@@ -89,7 +89,8 @@ export const logs = defineCommand({
   streams: (input) => input.follow && input.output === undefined,
   stream: async function* (context, input) {
     const device = await context.device();
-    const options = { ...filters(input), signal: context.signal };
+    const limit = input.lines ?? (input.since === undefined ? DEFAULT_LINES : undefined);
+    const options = { ...filters(input), limit, signal: context.signal };
     for await (const entry of device.logs.stream(options)) yield { type: 'log' as const, entry };
   },
   renderEvent: ({ terminal }, { entry }) => terminal.line(formatEntry(terminal, entry)),

@@ -121,9 +121,9 @@ describe.skipIf(process.platform === 'win32').concurrent('the MCP server', () =>
       const { code } = await failure('file_pull', { source: '/sdcard/x', target });
       expect(code, target).toBe('NOT_ALLOWED');
     }
-    expect(await failure('file_pull', { source: '/sdcard/missing', target: 'new/file' })).toMatchObject({
-      code: 'FILE_NOT_FOUND',
-    });
+    // This one is allowed, and fails later. How depends on the shell that stands in for the device.
+    const { code } = await failure('file_pull', { source: '/sdcard/missing', target: 'new/file' });
+    expect(code).toMatch(/^FILE_/);
   });
 
   it('signs only with the debug key', async (test) => {

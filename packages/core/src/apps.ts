@@ -69,7 +69,8 @@ export function parsePackageDump(name: string, output: string) {
     system: /\b(?:pkgFlags|flags)=\[[^\]]*\bSYSTEM\b/.test(block),
     installedAt: field(/firstInstallTime=(.*)/),
     updatedAt: field(/lastUpdateTime=(.*)/),
-    installer: field(/installerPackageName=(\S+)/),
+    // Android prints null when there is none.
+    installer: field(/installerPackageName=(?!null\s)(\S+)/),
     permissions: [...granted.values()],
   };
 }
