@@ -1,8 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { mkdir, mkdtemp, open, rename, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, rename, rm, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import type { Device, DeviceContext } from './device.ts';
 import { MacaronError, throwIfAborted } from './errors.ts';
+import { fileError } from './files.ts';
 import type { Recording } from './models.ts';
 import type { OperationOptions } from './progress.ts';
 import { isDirectory, sleep } from './util.ts';
@@ -134,15 +135,22 @@ export async function record(
     }
 
     const file = join(directory, 'recording.mp4');
-    const { bytes } = await device.files.pull(remote, file, { signal }).catch((error) => {
-      if (!(error instanceof MacaronError && error.code === 'FILE_NOT_FOUND')) throw error;
-      throw failed(device, 'it was stopped before there was anything to record.');
+    const copied = await adb.run(['pull', remote, file], {
+      serial: device.id,
+      signal,
+      timeout: undefined,
+      allowFailure: true,
     });
+    if (copied.exitCode !== 0) {
+      const error = fileError(`${copied.stderr}\n${copied.stdout.toString('utf8')}`, remote, 'read');
+      if (error.code !== 'FILE_NOT_FOUND') throw error;
+      throw failed(device, 'it was stopped before there was anything to record.');
+    }
     const durationMs = await readMp4Duration(file);
     if (durationMs === undefined)
       throw failed(device, 'the recording is incomplete. It may have been stopped too soon.');
     await rename(file, path);
-    return { path, durationMs, bytes };
+    return { path, durationMs, bytes: (await stat(path)).size };
   } finally {
     stop?.removeEventListener('abort', interrupt);
     await adb.shell(device.id, `rm -f ${remote}`).catch(() => {});
