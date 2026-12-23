@@ -42,7 +42,10 @@
       "icons/icon.ico"
     ],
     "externalBin": ["binaries/macaron"],
-    "resources": { "binaries/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt", "../../../LICENSE": "LICENSE" },
+    "resources": {
+      "binaries/THIRD-PARTY-NOTICES.txt": "THIRD-PARTY-NOTICES.txt",
+      "../../../LICENSE": "LICENSE"
+    },
     "category": "DeveloperTool",
     "shortDescription": "Android development, made sweet.",
     "publisher": "Sugarcoat",
