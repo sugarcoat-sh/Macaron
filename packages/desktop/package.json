@@ -1,6 +1,6 @@
 {
   "name": "@sugarcoat.sh/macaron-desktop",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "private": true,
   "description": "The desktop application of Macaron.",
   "license": "MIT",
@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.95.0",
-    "@sugarcoat.sh/macaron": "0.0.2",
+    "@sugarcoat.sh/macaron": "0.0.3",
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
