@@ -1,6 +1,6 @@
 {
   "name": "@sugarcoat.sh/macaron-core",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Programmatic API for Android development tooling. The engine behind Macaron.",
   "license": "MIT",
   "repository": {
