@@ -52,9 +52,12 @@ tab completion in zsh, and signing. The
 desktop app was built, started, quit, and recovered from a crash there, and `install.sh` tried, but nobody has looked through its
 pages on a Mac yet.
 
+With a phone running Android 17 over Wi-Fi, from a Mac: listing it once although ADB had two connections to it, and its screen as live
+video, which the web view of macOS decodes without falling behind. Hardly anything moved on the screen, so that says little about speed.
+
 Only against simulated tools (`packages/cli/test/integration`):
 
-- Physical devices, including unauthorised and offline ones.
+- Everything else about physical devices, including unauthorised and offline ones.
 - Publishing to Google Play. The simulated server follows Google's documentation. Neither a real account nor a real app was used.
 - `device connect` and `device pair`, installing split APKs, and choosing among APKs split by architecture.
 
