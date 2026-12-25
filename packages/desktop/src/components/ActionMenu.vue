@@ -12,36 +12,38 @@ export interface MenuItem {
 defineProps<{ items: MenuItem[]; label?: string }>();
 
 const open = ref(false);
-const root = useTemplateRef('root');
-/** In the coordinates of the window, as lists would cut it off. */
+const trigger = useTemplateRef('trigger');
+/** Not inside of what it belongs to: a list would cut it off, and move it along with its rows. */
+const menu = useTemplateRef('menu');
 const position = ref<Record<string, string>>({});
 
+const CLOSED_BY = ['pointerdown', 'scroll', 'resize'];
+
 function close(event?: Event): void {
-  if (event && root.value?.contains(event.target as Node)) return;
+  const target = event?.target;
+  if (target instanceof Node && (trigger.value?.contains(target) || menu.value?.contains(target))) return;
   open.value = false;
-  window.removeEventListener('pointerdown', close, true);
-  window.removeEventListener('scroll', close, true);
+  for (const name of CLOSED_BY) window.removeEventListener(name, close, true);
 }
 
-async function toggle(count: number): Promise<void> {
+async function toggle(): Promise<void> {
   if (open.value) return close();
-  const box = root.value?.getBoundingClientRect();
-  if (!box) return;
-  const height = count * 30 + 10;
-  const below = box.bottom + height + 8 < window.innerHeight;
+  open.value = true;
+  for (const name of CLOSED_BY) window.addEventListener(name, close, true);
+  await nextTick();
+  const box = trigger.value?.getBoundingClientRect();
+  const height = menu.value?.offsetHeight;
+  if (!box || height === undefined) return;
+  const below = box.bottom + 4 + height + 8 <= window.innerHeight;
   position.value = {
     right: `${window.innerWidth - box.right}px`,
-    top: below ? `${box.bottom + 4}px` : `${Math.max(8, box.top - height - 4)}px`,
+    top: `${below ? box.bottom + 4 : Math.max(8, box.top - height - 4)}px`,
   };
-  open.value = true;
-  window.addEventListener('pointerdown', close, true);
-  window.addEventListener('scroll', close, true);
-  await nextTick();
   focus(0);
 }
 
 function buttons(): HTMLButtonElement[] {
-  return [...(root.value?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])];
+  return [...(menu.value?.querySelectorAll<HTMLButtonElement>('[role=menuitem]:not(:disabled)') ?? [])];
 }
 
 function focus(offset: number): void {
@@ -52,7 +54,7 @@ function focus(offset: number): void {
 
 function dismiss(): void {
   close();
-  root.value?.querySelector('button')?.focus();
+  trigger.value?.focus();
 }
 
 function choose(item: MenuItem): void {
@@ -64,18 +66,29 @@ onScopeDispose(close);
 </script>
 
 <template>
-  <div ref="root" class="menu" @keydown.down.prevent="focus(1)" @keydown.up.prevent="focus(-1)" @keydown.esc.stop="dismiss">
-    <button
-      type="button"
-      class="plain icon"
-      :aria-label="label ?? 'More actions'"
-      aria-haspopup="menu"
-      :aria-expanded="open"
-      @click.stop="toggle(items.length)"
+  <button
+    ref="trigger"
+    type="button"
+    class="plain icon"
+    :aria-label="label ?? 'More actions'"
+    aria-haspopup="menu"
+    :aria-expanded="open"
+    @click.stop="toggle"
+  >
+    <Ellipsis :size="16" />
+  </button>
+  <Teleport to="body">
+    <div
+      v-if="open"
+      ref="menu"
+      class="items"
+      role="menu"
+      :style="position"
+      @keydown.down.prevent="focus(1)"
+      @keydown.up.prevent="focus(-1)"
+      @keydown.esc.stop="dismiss"
+      @keydown.tab="dismiss"
     >
-      <Ellipsis :size="16" />
-    </button>
-    <div v-if="open" class="items" role="menu" :style="position">
       <button
         v-for="item of items"
         :key="item.label"
@@ -89,7 +102,7 @@ onScopeDispose(close);
         {{ item.label }}
       </button>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>

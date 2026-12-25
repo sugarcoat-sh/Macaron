@@ -5,7 +5,7 @@
  *   xvfb-run node scripts/e2e-desktop.ts packages/desktop/src-tauri/target/release/bundle/deb/Macaron_0.0.1_amd64.deb
  */
 import { execFileSync, spawn } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { APP, FakeSdk, phone } from '../packages/cli/test/integration/fake-sdk.ts';
@@ -17,6 +17,15 @@ const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 const PORT = 4477;
 
 const sdk = new FakeSdk({ devices: [phone()] });
+// A folder with few entries, and one that has to be scrolled.
+for (const [directory, count] of [
+  ['few', 2],
+  ['many', 200],
+] as const) {
+  const path = join(sdk.sdk, 'sdcard', directory);
+  mkdirSync(path);
+  for (let index = 1; index <= count; index++) writeFileSync(join(path, `${directory}-${index}.txt`), '');
+}
 const unpacked = join(sdk.home, 'unpacked');
 execFileSync('dpkg-deb', ['-x', archive, unpacked]);
 const binary = join(unpacked, 'usr/bin/macaron-desktop');
@@ -85,6 +94,32 @@ const sees = (expected: string) =>
     if (!(await text()).includes(expected)) throw new Error(await text());
   });
 
+const run = (script: string, ...args: unknown[]) =>
+  request('POST', `${session}/execute/sync`, { script, args });
+
+/** Opens the menu of a file, which has to be next to its button, and nothing may cover or cut it off. */
+async function opensMenu(file: string): Promise<void> {
+  const name = `Actions for ${file}`;
+  await click(name);
+  const problem = await run(
+    `
+      const button = document.querySelector('[aria-label="' + arguments[0] + '"]').getBoundingClientRect();
+      const menu = document.querySelector('[role=menu]');
+      if (!menu) return 'There is no menu.';
+      const box = menu.getBoundingClientRect();
+      const gap = box.top >= button.bottom ? box.top - button.bottom : button.top - box.bottom;
+      if (gap < 0 || gap > 10 || Math.abs(box.right - button.right) > 2)
+        return 'It is at ' + JSON.stringify(box) + ', and its button at ' + JSON.stringify(button);
+      const hidden = [...menu.children].filter((item) => {
+        const { x, y, width, height } = item.getBoundingClientRect();
+        return document.elementFromPoint(x + width / 2, y + height / 2) !== item;
+      });
+      return hidden.length > 0 ? 'Not to be seen: ' + hidden.map((item) => item.textContent.trim()) : null;`,
+    name,
+  );
+  if (problem) throw new Error(`The menu of ${file}: ${problem}`);
+}
+
 /** Ids of the running backends that belong to this build. */
 function backends(): number[] {
   const command = `${join(dirname(binary), 'macaron')}\0rpc\0--stdio\0`;
@@ -135,6 +170,19 @@ try {
     await sees('Deletes all of its data permanently');
     await click('Uninstall', '//dialog');
     await sees(`Uninstalled ${APP}`);
+  });
+  await step('shows the actions of a file next to it', async () => {
+    await click('Files');
+    await click('few');
+    await opensMenu('few-1.txt');
+    await click('Up');
+    await click('many');
+    await sees('many-1.txt');
+    await run(`document.querySelector('.virtual').scrollTop = 3000;`);
+    await opensMenu('many-95.txt');
+    await click('Delete…');
+    await click('Delete', '//dialog');
+    await sees('Deleted many-95.txt');
   });
   await step('follows logs', async () => {
     await click('Logs');

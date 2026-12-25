@@ -167,7 +167,9 @@ useDrop(() => ({ label: `Drop to copy to ${path.value}`, drop: (files) => void u
   gap: 8px;
   align-items: center;
   height: 34px;
-  padding-left: 8px;
+
+  /* The scroll bar covers what is at the end, and takes its clicks. */
+  padding: 0 18px 0 8px;
   border-radius: var(--radius);
 }
 
