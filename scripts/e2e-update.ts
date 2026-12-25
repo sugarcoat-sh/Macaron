@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -26,7 +27,8 @@ import { readPublicKey, verifySignature } from './minisign.ts';
 const OLD = '0.0.1';
 const NEW = '9.0.0';
 const root = resolve(import.meta.dirname, '..');
-const work = mkdtempSync(join(tmpdir(), 'macaron-update-'));
+// Without links in it, as Tauri does not update an application that was started through one, which the usual path on macOS has.
+const work = realpathSync(mkdtempSync(join(tmpdir(), 'macaron-update-')));
 const bundles = join(root, 'packages/desktop/src-tauri/target/debug/bundle');
 const tauri = join(root, 'node_modules/@tauri-apps/cli/tauri.js');
 const { bundle, extension, directory, platform } = {
