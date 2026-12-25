@@ -12,6 +12,7 @@ import {
 } from 'node:fs';
 import { createServer } from 'node:net';
 import { basename, join } from 'node:path';
+import { createInterface } from 'node:readline';
 
 const [sdk, tool, ...args] = process.argv.slice(2);
 const statePath = join(sdk, 'state.json');
@@ -113,6 +114,23 @@ async function shell(device, line) {
   if (line.startsWith('am start'))
     return say('Starting: Intent\nStatus: ok\nLaunchState: COLD\nTotalTime: 120\nComplete');
   if (line.startsWith('input ')) return;
+  if (line.startsWith("trap '' HUP")) {
+    // Touches that are sent while they happen.
+    const log = (text) => appendFileSync(join(sdk, 'touches.log'), `${text}\n`);
+    say('ready');
+    let last;
+    for await (const event of createInterface({ input: process.stdin })) {
+      if (device.touch === 'refused') {
+        say('java.lang.SecurityException: Injecting input events requires INJECT_EVENTS');
+        continue;
+      }
+      log(event);
+      last = /^(?:DOWN|MOVE) (.*)/.exec(event)?.[1];
+      say('ok');
+    }
+    if (last) log(`CANCEL ${last}`);
+    return;
+  }
   const display = () => {
     const { asleep, rotated } = read().devices.find(({ serial }) => serial === device.serial) ?? {};
     const size = rotated ? '2340x1080' : '1080x2340';

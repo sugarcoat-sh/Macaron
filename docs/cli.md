@@ -108,6 +108,7 @@ The same information is available as JSON from `macaron schema`, and as text fro
 | `PORT_UNAVAILABLE` | 1 |
 | `UPDATE_NOT_POSSIBLE` | 1 |
 | `SCREEN_CAPTURE_FAILED` | 1 |
+| `TOUCH_UNAVAILABLE` | 1 |
 | `UI_UNAVAILABLE` | 1 |
 | `ELEMENT_NOT_FOUND` | 4 |
 | `ELEMENT_AMBIGUOUS` | 4 |

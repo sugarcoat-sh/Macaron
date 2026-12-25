@@ -51,6 +51,9 @@ await device.screen.record('login.mp4', { duration: 20_000 }); // or pass an Abo
 for await (const event of device.screen.stream({ signal })) {} // live H.264 video, one picture at a time
 
 await device.input.tap(540, 1200);
+const finger = await device.input.touchscreen(); // for gestures of any shape, from Android 12
+await finger.send('down', 540, 1200); // then 'move', and 'up' or 'cancel'
+await finger.close(); // lifts it if it is still down
 await device.input.text('hello world');
 await device.input.key('enter');
 

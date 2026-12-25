@@ -33,6 +33,7 @@ With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator
 - Following logs across an app restart, and watching devices.
 - Finding and tapping elements on the screen.
 - The desktop app: every page, tapping on the screen, both themes. Its live video, including turning the device, and its screen off and on.
+- Dragging and holding while it happens, on Android 15: the app gets every step, and the finger is lifted when the connection is cut.
 - The MCP server with the official client, on both generations of the protocol, building and using an app.
 - The prompts, and tab completion in bash, zsh and fish, through a pseudo-terminal.
 - Signing keys in JKS and PKCS12 keystores, with passwords in GNOME Keyring, and without any credential store.

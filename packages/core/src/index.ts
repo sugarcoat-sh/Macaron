@@ -57,6 +57,7 @@ export {
 } from './sdk.ts';
 export { DEFAULT_API_LEVEL, type SetupOptions } from './setup.ts';
 export type { Signing, SignOptions, SignResult } from './signing.ts';
+export type { TouchAction, Touchscreen } from './touchscreen.ts';
 export type { Ui, UiTarget, UiWaitOptions } from './ui.ts';
 export { isNewer, type Program, type Updates } from './updates.ts';
 export { parseDuration } from './util.ts';

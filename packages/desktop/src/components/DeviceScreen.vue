@@ -4,12 +4,13 @@ import type { RpcCallError } from '@sugarcoat.sh/macaron/rpc';
 import { computed, onScopeDispose, ref, shallowRef, useTemplateRef } from 'vue';
 import { call, stream } from '../state/backend.ts';
 import { notifyError } from '../state/notices.ts';
+import { Finger } from '../state/touch.ts';
 import { canPlay, VideoPlayer } from '../video.ts';
 import AppSpinner from './AppSpinner.vue';
 import ErrorState from './ErrorState.vue';
 
 /**
- * Shows the screen as video from the recorder of Android, and passes on taps, swipes and text. Where that does not work, it is a
+ * Shows the screen as video from the recorder of Android, and passes on touches and text. Where that does not work, it is a
  * sequence of screenshots, which most phones need a second or more for each.
  */
 const props = defineProps<{ device: string }>();
@@ -110,6 +111,7 @@ onScopeDispose(() => {
   disposed = true;
   document.removeEventListener('visibilitychange', watchScreen);
   controller?.abort();
+  finger.close();
   player.close();
 });
 
@@ -132,20 +134,51 @@ function position(event: PointerEvent): { x: number; y: number } {
   };
 }
 
-let start: { x: number; y: number; time: number } | undefined;
+const finger = new Finger(device, notifyError);
+// Says why once it is needed.
+finger.ready().catch(() => {});
+
+type Point = { x: number; y: number };
+let start: (Point & { time: number }) | undefined;
+let last: Point = { x: 0, y: 0 };
 
 function onDown(event: PointerEvent): void {
   if (event.button !== 0 || !size.value) return;
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-  start = { ...position(event), time: event.timeStamp };
+  last = position(event);
+  start = { ...last, time: event.timeStamp };
+  finger.send({ action: 'down', ...last });
+}
+
+function onMove(event: PointerEvent): void {
+  if (!start) return;
+  const { x, y } = position(event);
+  if (x === last.x && y === last.y) return;
+  last = { x, y };
+  finger.send({ action: 'move', x, y });
 }
 
 function onUp(event: PointerEvent): void {
   if (!start) return;
-  const end = position(event);
-  const { x, y, time } = start;
+  onMove(event);
+  const gesture = { start, end: last, duration: Math.round(event.timeStamp - start.time) };
   start = undefined;
-  const duration = Math.round(event.timeStamp - time);
+  finger.send({ action: 'up', ...last });
+  finger.ready().then(
+    (able) => able || sendAtOnce(gesture),
+    () => {},
+  );
+}
+
+function onCancel(): void {
+  if (!start) return;
+  start = undefined;
+  finger.send({ action: 'cancel', ...last });
+}
+
+/** For devices that only know complete gestures. */
+function sendAtOnce({ start, end, duration }: { start: Point; end: Point; duration: number }): void {
+  const { x, y } = start;
   const still = Math.hypot(end.x - x, end.y - y) < TAP_DISTANCE;
   if (still && duration < 500) return void send(call('input.tap', { x, y }, { device }));
   // Swiping without moving is a long press.
@@ -179,8 +212,9 @@ async function type(): Promise<void> {
         role="img"
         aria-label="Screen of the device"
         @pointerdown="onDown"
+        @pointermove="onMove"
         @pointerup="onUp"
-        @pointercancel="start = undefined"
+        @pointercancel="onCancel"
       >
         <img v-if="screenshot" :src="screenshot" alt="" draggable="false" />
         <canvas v-else v-show="drawn" ref="canvas" />

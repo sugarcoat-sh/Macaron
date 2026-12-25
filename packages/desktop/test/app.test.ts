@@ -192,6 +192,66 @@ describe.skipIf(process.platform === 'win32')('the application', () => {
     expect(sdk.calls('adb').some((call) => call.includes(file))).toBe(true);
   });
 
+  it('passes on what the pointer does while it does it', async () => {
+    const at = (type: string, x: number, y: number) => {
+      const screen = document.querySelector('[aria-label="Screen of the device"]') as HTMLElement;
+      screen.setPointerCapture = () => {};
+      // Half the size that the simulated device has.
+      screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 540, height: 1170 }) as DOMRect;
+      screen.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, pointerId: 1 }));
+    };
+    const shown = () => until(() => expect(document.querySelector('.screen img')).toBeTruthy());
+
+    await open(new FakeSdk({ devices: [phone({ screen: undefined })] }));
+    await click('Devices');
+    await shown();
+    const { width, height } = await until(() => {
+      const image = Buffer.from(
+        document.querySelector('.screen img')?.getAttribute('src')?.split(',')[1] ?? '',
+        'base64',
+      );
+      return { width: image.readUInt32BE(16), height: image.readUInt32BE(20) };
+    });
+    const point = (x: number, y: number) =>
+      `${Math.round((x / 540) * width)} ${Math.round((y / 1170) * height)}`;
+    at('pointerdown', 100, 100);
+    await until(() => expect(sdk.touches()).toEqual([`DOWN ${point(100, 100)}`]));
+    at('pointermove', 200, 300);
+    await until(() => expect(sdk.touches().at(-1)).toBe(`MOVE ${point(200, 300)}`));
+    at('pointerup', 200, 300);
+    await until(() => expect(sdk.touches().at(-1)).toBe(`UP ${point(200, 300)}`));
+    // Without waiting in between, only the last movement is worth sending.
+    at('pointerdown', 1, 1);
+    for (let y = 2; y <= 50; y++) at('pointermove', 1, y);
+    at('pointerup', 1, 50);
+    await until(() => expect(sdk.touches().at(-1)).toBe(`UP ${point(1, 50)}`));
+    expect(sdk.touches().at(-2)).toBe(`MOVE ${point(1, 50)}`);
+    expect(sdk.touches().length).toBeLessThan(10);
+    expect(sdk.calls('adb').some((call) => /input (tap|swipe)/.test(call.join(' ')))).toBe(false);
+  });
+
+  it('sends complete gestures to devices that only know those', async () => {
+    await open(new FakeSdk({ devices: [phone({ props: { 'ro.build.version.sdk': '30' } })] }));
+    await click('Devices');
+    const screen = await until(() => {
+      expect(document.querySelector('.screen img')).toBeTruthy();
+      return document.querySelector('[aria-label="Screen of the device"]') as HTMLElement;
+    });
+    screen.setPointerCapture = () => {};
+    screen.getBoundingClientRect = () => ({ left: 0, top: 0, width: 540, height: 1170 }) as DOMRect;
+    const at = (type: string, y: number) =>
+      screen.dispatchEvent(new PointerEvent(type, { clientX: 100, clientY: y, button: 0, pointerId: 1 }));
+    at('pointerdown', 100);
+    at('pointerup', 100);
+    await until(() => expect(sdk.calls('adb').some((call) => /input tap/.test(call.join(' ')))).toBe(true));
+    at('pointerdown', 100);
+    at('pointermove', 600);
+    at('pointerup', 900);
+    await until(() => expect(sdk.calls('adb').some((call) => /input swipe/.test(call.join(' ')))).toBe(true));
+    expect(sdk.touches()).toEqual([]);
+    expect(text()).not.toContain('needs Android 12');
+  });
+
   it('follows logs, and filters what it has', async () => {
     await open(new FakeSdk({ devices: [phone()] }));
     await click('Logs');

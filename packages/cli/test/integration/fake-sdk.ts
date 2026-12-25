@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import {
   chmodSync,
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -42,6 +43,7 @@ export interface FakeDevice {
   abis?: string;
   snapshots?: 'fail';
   transfer?: 'fails';
+  touch?: 'refused';
   forward?: [string, string][];
   reverse?: [string, string][];
   bootAt?: number;
@@ -154,6 +156,12 @@ export class FakeSdk {
       .map((line) => JSON.parse(line) as string[])
       .filter(([name]) => name === tool)
       .map(([, ...args]) => args);
+  }
+
+  /** What a finger did that was not a complete gesture from the start: `DOWN 1 2`, `MOVE 3 4`, `UP 3 4`. */
+  touches(): string[] {
+    const file = join(this.sdk, 'touches.log');
+    return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
   }
 
   /** What Gradle was asked to do. */

@@ -1,6 +1,7 @@
 import { type ChildProcess, type SpawnOptions, spawn } from 'node:child_process';
 import { mkdir, open } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import type { Readable } from 'node:stream';
 import { StringDecoder } from 'node:string_decoder';
 import { MacaronError, throwIfAborted } from './errors.ts';
 
@@ -12,6 +13,8 @@ export interface RunOptions {
   timeout?: number;
   /** Written to stdin, which is then closed. Use this for secrets: it never appears in errors or logs. */
   input?: string;
+  /** Passed on to stdin as it comes, by `stream`. */
+  feed?: Readable;
   /** Receives stdout as it arrives, in addition to it being collected. */
   onOutput?: (chunk: string) => void;
   /** The same for stderr. */
@@ -173,10 +176,13 @@ export class NodeProcessRunner implements ProcessRunner {
       ...target.options,
       cwd: options.cwd,
       env: options.env,
-      stdio: ['ignore', 'pipe', 'pipe'],
+      stdio: ['pipe', 'pipe', 'pipe'],
       detached: options.shielded,
       windowsHide: true,
     });
+    child.stdin.on('error', () => {});
+    if (options.feed) options.feed.pipe(child.stdin);
+    else child.stdin.end();
     let stderr = '';
     child.stderr.on('data', (chunk: Buffer) => {
       stderr = (stderr + chunk.toString('utf8')).slice(-8192);

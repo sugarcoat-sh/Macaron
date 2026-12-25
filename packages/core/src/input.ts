@@ -1,5 +1,6 @@
 import type { Device, DeviceContext } from './device.ts';
 import { MacaronError } from './errors.ts';
+import { Touchscreen } from './touchscreen.ts';
 
 /** Friendly names for keys whose Android name is not obvious. Any KEYCODE_ name or number works as well. */
 const KEY_ALIASES: Record<string, string> = {
@@ -63,6 +64,11 @@ export class Input {
   ): Promise<void> {
     const points = [from.x, from.y, to.x, to.y, options.duration ?? 300];
     await this.#run(['swipe', ...points.map(String)], options.signal);
+  }
+
+  /** For gestures that are made up while they happen, such as dragging something around. Has to be closed. */
+  touchscreen(options: { signal?: AbortSignal } = {}): Promise<Touchscreen> {
+    return Touchscreen.open(this.#device, this.#context, options);
   }
 
   /** Types into the focused field. Android's input tool only supports printable ASCII. */

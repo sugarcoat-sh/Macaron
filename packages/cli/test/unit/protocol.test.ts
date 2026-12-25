@@ -25,7 +25,8 @@ describe('methods', () => {
   it('are named after the commands they run', () => {
     for (const [name, command] of Object.entries(METHODS)) {
       expect(command.path.join('.')).toBe(name);
-      if (!['screen.image', 'screen.stream'].includes(name)) expect(COMMANDS).toContain(command);
+      const only = ['input.touch', 'input.touches', 'screen.image', 'screen.stream'];
+      if (!only.includes(name)) expect(COMMANDS).toContain(command);
       expect(Boolean(command.run ?? command.stream), name).toBe(true);
       if (command.destructive) expect(command.plan, name).toBeDefined();
     }

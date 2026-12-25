@@ -126,6 +126,42 @@ describe.skipIf(process.platform === 'win32').concurrent('macaron rpc', () => {
     });
   });
 
+  it('passes on touches while they happen, and lifts a finger that is left behind', async (test) => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    const { client } = await connect(test, sdk);
+    const open = async () => {
+      const stop = new AbortController();
+      let done: Promise<void> | undefined;
+      const id = await new Promise<string>((resolve, reject) => {
+        done = client.stream('input.touches', {}, ([event]) => event && resolve(event.id), {
+          signal: stop.signal,
+        });
+        done.catch(reject);
+      });
+      return { id, stop, done };
+    };
+    const { id, stop, done } = await open();
+    await client.call('input.touch', { id, action: 'down', x: 10, y: 20 });
+    expect(sdk.touches()).toEqual(['DOWN 10 20']);
+    await client.call('input.touch', { id, action: 'move', x: 30, y: 40 });
+    expect(sdk.touches().at(-1)).toBe('MOVE 30 40');
+    stop.abort();
+    await done;
+    expect(sdk.touches().at(-1)).toBe('CANCEL 30 40');
+    await expect(client.call('input.touch', { id, action: 'up', x: 1, y: 1 })).rejects.toMatchObject({
+      code: 'TOUCH_UNAVAILABLE',
+    });
+
+    sdk.write({ devices: [phone({ touch: 'refused' })] });
+    const refused = await open();
+    await expect(
+      client.call('input.touch', { id: refused.id, action: 'down', x: 1, y: 1 }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', message: expect.stringContaining('INJECT_EVENTS') });
+
+    sdk.write({ devices: [phone({ props: { 'ro.build.version.sdk': '30' } })] });
+    await expect(open()).rejects.toMatchObject({ code: 'TOUCH_UNAVAILABLE' });
+  });
+
   it('reports progress, and cancels', async (test) => {
     const sdk = new FakeSdk({ emulator: { bootAfter: 60_000 } });
     sdk.installPackage(IMAGE);

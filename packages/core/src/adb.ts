@@ -232,7 +232,7 @@ export class Adb {
     serial: string,
     args: readonly string[],
     signal?: AbortSignal,
-    options: { shielded?: boolean } = {},
+    options: Pick<RunOptions, 'shielded' | 'feed'> = {},
   ): AsyncGenerator<string, void, void> {
     return splitLines(this.stream(serial, args, signal, options));
   }
@@ -242,7 +242,7 @@ export class Adb {
     serial: string,
     args: readonly string[],
     signal?: AbortSignal,
-    options: { shielded?: boolean } = {},
+    options: Pick<RunOptions, 'shielded' | 'feed'> = {},
   ): AsyncGenerator<Buffer, void, void> {
     await this.#ensureServer(signal);
     const env = await this.#sdk.toolEnvironment();

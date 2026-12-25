@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto';
+import { MacaronError, type Touchscreen } from '@sugarcoat.sh/macaron-core';
 import { z } from 'zod';
 import * as app from './commands/app.ts';
 import * as debug from './commands/debug.ts';
@@ -78,6 +80,62 @@ const screenStream = defineCommand({
   },
 });
 
+/** Those that are open, for as long as their `input.touches` goes on. */
+const touchscreens = new Map<string, Touchscreen>();
+
+const inputTouches = defineCommand({
+  path: ['input', 'touches'],
+  summary: 'Connect to the touchscreen, for gestures that are sent while they happen.',
+  description:
+    'Sends one event once it is ready. When this is cancelled, a finger that is still down is lifted.',
+  input: z.object({}),
+  output: z.object({ id: z.string().describe('What input.touch refers to it with.') }),
+  event: z.object({ id: z.string() }),
+  usesDevice: true,
+  errors: [...DEVICE_ERRORS, 'TOUCH_UNAVAILABLE'],
+  examples: [
+    { command: 'macaron input swipe 540 1800 540 600', description: 'The same for the command line' },
+  ],
+  stream: async function* (context) {
+    const { input } = await context.device();
+    const screen = await input.touchscreen({ signal: context.signal });
+    const id = randomUUID();
+    touchscreens.set(id, screen);
+    try {
+      yield { id };
+      const cancelled = new Promise<void>((resolve) => {
+        if (context.signal.aborted) resolve();
+        else context.signal.addEventListener('abort', () => resolve(), { once: true });
+      });
+      const problem = await Promise.race([screen.ended, cancelled]);
+      if (problem) throw problem;
+    } finally {
+      touchscreens.delete(id);
+      await screen.close();
+    }
+  },
+});
+
+const inputTouch = defineCommand({
+  path: ['input', 'touch'],
+  summary: 'Put a finger on the screen, move it or lift it.',
+  input: z.object({
+    id: z.string().describe('From input.touches.'),
+    action: z.enum(['down', 'move', 'up', 'cancel']),
+    x: z.number().nonnegative().describe('Horizontal position.'),
+    y: z.number().nonnegative().describe('Vertical position.'),
+  }),
+  output: z.object({}),
+  errors: ['TOUCH_UNAVAILABLE', 'NOT_ALLOWED', 'DEVICE_OFFLINE'],
+  examples: [{ command: 'macaron input tap 540 1200', description: 'The same for the command line' }],
+  run: async (_context, { id, action, x, y }) => {
+    const screen = touchscreens.get(id);
+    if (!screen) throw new MacaronError('TOUCH_UNAVAILABLE', 'There is no such connection to a touchscreen.');
+    await screen.send(action, x, y);
+    return {};
+  },
+});
+
 /**
  * What clients of `macaron rpc` can call. This is a list, rather than every command, as the desktop app shows content that
  * comes from devices. Should that ever get to run code there, a shell or arbitrary tools must not be one call away.
@@ -129,6 +187,8 @@ export const METHODS = {
   'input.key': debug.inputKey,
   'input.swipe': debug.inputSwipe,
   'input.tap': debug.inputTap,
+  'input.touch': inputTouch,
+  'input.touches': inputTouches,
   'input.text': debug.inputText,
   'java.install': environment.javaInstall,
   'java.list': environment.javaList,

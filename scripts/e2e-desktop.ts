@@ -162,6 +162,28 @@ try {
     });
     console.log(`   as ${shown}`);
   });
+  await step('passes on a drag while it happens', async () => {
+    const screen = { [ELEMENT]: await find('//*[@aria-label="Screen of the device"]') };
+    const pointer = (...actions: object[]) =>
+      request('POST', `${session}/actions`, {
+        actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions }],
+      });
+    const move = (y: number) => ({ type: 'pointerMove', duration: 50, origin: screen, x: 0, y });
+    /** A pixel of the picture is a few of the device. */
+    const near = (value: string | undefined, expected: number) => Math.abs(Number(value) - expected) < 10;
+    const arrives = (action: string, y?: number) =>
+      retry(`receive ${action}`, async () => {
+        const [last, atX, atY] = sdk.touches().at(-1)?.split(' ') ?? [];
+        if (last !== action || !near(atX, 540) || (y !== undefined && !near(atY, y)))
+          throw new Error(sdk.touches().join(', '));
+      });
+    await pointer(move(100), { type: 'pointerDown', button: 0 });
+    await arrives('DOWN');
+    await pointer(move(0));
+    await arrives('MOVE', 1170);
+    await pointer({ type: 'pointerUp', button: 0 });
+    await arrives('UP', 1170);
+  });
   await step('uninstalls after a confirmation', async () => {
     await click('Applications');
     await click(APP);

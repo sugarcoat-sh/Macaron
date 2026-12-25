@@ -15,7 +15,8 @@ same configuration, so an alias or a key made in one is there in the other. Neit
 What takes longer appears at the bottom left, with its progress and a button to cancel it. Closing the window cancels it as well. An
 emulator that has started keeps running.
 
-- **Devices** shows the screen of the device. Click to tap, drag to swipe, and hold for a long press. It is live video
+- **Devices** shows the screen of the device. Click, hold and drag as you would with a finger. Before Android 12, a gesture only
+  arrives once it is complete, as a tap, a straight swipe or a long press. The screen is live video
   from the recorder that is part of Android. Where that or the web view cannot do it, it is made of screenshots, which takes most phones a
   second or more for each.
   The menu next to it records a video, and opens the device in [scrcpy](https://github.com/Genymobile/scrcpy), which is as fast as the
