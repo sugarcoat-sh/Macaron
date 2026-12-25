@@ -169,6 +169,8 @@ describe.skipIf(windows)('replacing a standalone program', () => {
     chmodSync(dirname(installation.file), 0o555);
     const { updates: own } = updates(release('0.0.2'));
     await expect(own.install(installation, '0.0.2')).rejects.toMatchObject({ code: 'FILE_WRITE_FAILED' });
+    // So that it can be deleted.
+    chmodSync(dirname(installation.file), 0o755);
   });
 });
 
@@ -207,7 +209,8 @@ describe('a copy from npm', () => {
       },
     } as unknown as ProcessRunner;
     const { updates: own } = updates(offline, {}, runner);
-    return { calls, install: () => own.install({ kind: 'npm', file }, '0.0.2') };
+    const program = { version: '0.0.1', file, standalone: false };
+    return { calls, install: async () => own.install(await own.installation(program), '0.0.2') };
   };
 
   it('is updated with npm if that installed it for everything', async () => {

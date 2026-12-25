@@ -483,6 +483,7 @@ describe.skipIf(process.platform === 'win32')('the application', () => {
   it('looks for updates only when asked, if the user prefers that', async () => {
     update = { version: '9.9.9', installable: true, log: [] };
     const sdk = new FakeSdk({ devices: [phone()] });
+    sdk.env.MACARON_CONFIG_DIR = join(sdk.home, 'config');
     await open(sdk);
     await click('Settings');
     const box = await until(() => {
@@ -491,7 +492,7 @@ describe.skipIf(process.platform === 'win32')('the application', () => {
       return found as HTMLInputElement;
     });
     box.click();
-    const file = join(sdk.home, '.config/macaron/config.json');
+    const file = join(sdk.home, 'config/config.json');
     await until(() => expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ updates: { check: false } }));
     app.unmount();
     await open(sdk);

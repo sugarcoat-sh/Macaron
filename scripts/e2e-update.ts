@@ -50,22 +50,6 @@ const key = join(work, 'key');
 const node = (...args: string[]) =>
   execFileSync(process.execPath, args, { cwd: join(root, 'packages/desktop'), stdio: 'inherit' });
 
-/** A page that does what the button does, as nothing can press buttons in the web view of macOS. */
-const page = join(work, 'page');
-mkdirSync(page);
-writeFileSync(join(page, 'index.html'), '<!doctype html><script src="page.js"></script>');
-writeFileSync(
-  join(page, 'page.js'),
-  `(async () => {
-    const { invoke, Channel } = window.__TAURI__.core;
-    await invoke('backend_start', { events: new Channel() });
-    const update = await invoke('update_check');
-    if (!update) return;
-    await invoke('update_download', { progress: new Channel() });
-    await invoke('update_install');
-  })().catch((error) => { document.title = String(error); console.error(error); });`,
-);
-
 /** The versions that asked for updates, one after the other. */
 const asked: string[] = [];
 let downloads = 0;
@@ -75,6 +59,11 @@ const server = createServer((request, response) => {
   if (url.pathname === '/update' && update) {
     downloads++;
     response.end(readFileSync(update.file));
+    return;
+  }
+  if (url.pathname === '/say') {
+    console.log(`    ${decodeURIComponent(url.search.slice(1))}`);
+    response.end();
     return;
   }
   asked.push(url.searchParams.get('from') ?? '');
@@ -89,6 +78,27 @@ const server = createServer((request, response) => {
 await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
 const address = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
+/** A page that does what the button does, as nothing can press buttons in the web view of macOS. */
+const page = join(root, 'build/update-page');
+mkdirSync(page, { recursive: true });
+writeFileSync(join(page, 'index.html'), '<!doctype html><script src="page.js"></script>');
+writeFileSync(
+  join(page, 'page.js'),
+  `const say = (text) => { new Image().src = 'ADDRESS/say?' + encodeURIComponent(text); };
+  (async () => {
+    say('The page is there.');
+    const { invoke, Channel } = window.__TAURI__.core;
+    await invoke('backend_start', { events: new Channel() });
+    say('The backend has started.');
+    const update = await invoke('update_check');
+    say('Found: ' + JSON.stringify(update));
+    if (!update) return;
+    await invoke('update_download', { progress: new Channel() });
+    say('Downloaded it.');
+    await invoke('update_install');
+  })().catch((error) => say('Failed: ' + error));`.replace('ADDRESS', address),
+);
+
 async function build(version: string): Promise<string> {
   rmSync(join(bundles, directory), { recursive: true, force: true });
   const config = join(work, `${version}.json`);
@@ -96,8 +106,13 @@ async function build(version: string): Promise<string> {
     config,
     JSON.stringify({
       version,
-      build: { beforeBuildCommand: '', frontendDist: page },
-      app: { withGlobalTauri: true },
+      build: {
+        beforeBuildCommand: '',
+        // Relative to its own configuration. Of an absolute one, Tauri may take the drive letter for the scheme of an address.
+        frontendDist: '../../../build/update-page',
+      },
+      // Without its policy, the page can say how it goes.
+      app: { withGlobalTauri: true, security: { csp: null } },
       bundle: { createUpdaterArtifacts: true },
       plugins: {
         updater: {
@@ -164,6 +179,7 @@ try {
     };
   }
   const child = spawn(program, [], { detached: true, env, stdio: 'inherit' });
+  child.once('exit', (code, signal) => console.log(`    ${OLD} ended: ${code ?? signal}`));
   await step(`${OLD} replaces itself with ${NEW}, which starts`, async () => {
     const end = Date.now() + 90_000;
     while (!asked.includes(NEW)) {
@@ -190,6 +206,7 @@ try {
   server.closeAllConnections();
   server.close();
   await sleep(1000);
+  rmSync(page, { recursive: true, force: true });
   rmSync(work, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
 }
 console.log('The application updates itself.');
