@@ -97,9 +97,17 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           [ -n "$NOTARY_KEYCHAIN" ] || unset APPLE_ID APPLE_PASSWORD
-          npm run tauri -w packages/desktop -- build
+          options=()
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            options=(--config '{"bundle":{"createUpdaterArtifacts":true}}')
+          else
+            echo '::warning::There is no TAURI_SIGNING_PRIVATE_KEY. Installed applications cannot update to this.'
+          fi
+          npm run tauri -w packages/desktop -- build "${options[@]}"
 
       # Tauri has notarised the application by now, but neither the image around it nor the command line tool.
       - name: Notarise
@@ -173,6 +181,8 @@ jobs:
         with:
           path: files
           merge-multiple: true
+      # Fails if an installed application would not accept what was built.
+      - run: node scripts/update-manifest.ts "${GITHUB_REF_NAME#v}" files
       - name: Add checksums and the Homebrew formula
         run: |
           (cd files && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)

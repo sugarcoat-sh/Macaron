@@ -63,6 +63,14 @@ export const configSchema = z.looseObject({
         ),
     })
     .optional(),
+  updates: z
+    .looseObject({
+      check: z
+        .boolean()
+        .optional()
+        .describe('Whether to look for a newer Macaron once a day, and tell about it. Default: true.'),
+    })
+    .optional(),
   aliases: z
     .record(z.string().regex(ALIAS_PATTERN), z.string().min(1))
     .optional()
@@ -82,6 +90,7 @@ export const CONFIG_KEYS = [
   'build.variant',
   'signing.key',
   'play.credentials',
+  'updates.check',
 ] as const;
 export type ConfigKey = (typeof CONFIG_KEYS)[number];
 
@@ -107,6 +116,7 @@ const ENVIRONMENT: Record<ConfigKey, readonly string[]> = {
   'build.variant': [],
   'signing.key': ['MACARON_KEY'],
   'play.credentials': ['MACARON_PLAY_CREDENTIALS', 'GOOGLE_APPLICATION_CREDENTIALS'],
+  'updates.check': ['MACARON_UPDATES_CHECK'],
 };
 
 const PATH_KEYS: ReadonlySet<string> = new Set([
@@ -116,6 +126,7 @@ const PATH_KEYS: ReadonlySet<string> = new Set([
   'play.credentials',
 ]);
 const NUMBER_KEYS: ReadonlySet<string> = new Set(['emulator.apiLevel']);
+const BOOLEAN_KEYS: ReadonlySet<string> = new Set(['updates.check']);
 
 interface LoadedFile {
   path: string;
@@ -166,7 +177,7 @@ function lookup(data: ConfigFile, key: string): string | undefined {
     if (typeof current !== 'object' || current === null) return undefined;
     current = (current as Record<string, unknown>)[part];
   }
-  return typeof current === 'string' || typeof current === 'number' ? String(current) : undefined;
+  return ['string', 'number', 'boolean'].includes(typeof current) ? String(current) : undefined;
 }
 
 async function load(path: string): Promise<LoadedFile | undefined> {
@@ -313,12 +324,18 @@ export class Config {
       const absolute = resolve(this.#host.cwd, value);
       value = scope === 'user' ? absolute : relative(dirname(path), absolute) || '.';
     }
-    let stored: string | number | undefined = value;
+    let stored: string | number | boolean | undefined = value;
     if (value !== undefined && NUMBER_KEYS.has(key)) {
       stored = Number(value);
       if (!Number.isInteger(stored) || stored <= 0) {
         throw new MacaronError('INVALID_ARGUMENT', `${key} has to be a whole number, not "${value}".`);
       }
+    }
+    if (value !== undefined && BOOLEAN_KEYS.has(key)) {
+      if (value !== 'true' && value !== 'false') {
+        throw new MacaronError('INVALID_ARGUMENT', `${key} has to be true or false, not "${value}".`);
+      }
+      stored = value === 'true';
     }
     const data = structuredClone((files[scope]?.data ?? {}) as Record<string, unknown>);
     const [section, leaf] = key.includes('.')

@@ -10,8 +10,9 @@ import { dirname, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { APP, FakeSdk, phone } from '../packages/cli/test/integration/fake-sdk.ts';
 
-const [, , archive] = process.argv;
-if (!archive) throw new Error('Pass the .deb file to test.');
+const [, , archive, ...others] = process.argv;
+// Old builds stay next to new ones, and a pattern matches both.
+if (!archive || others.length > 0) throw new Error('Pass the .deb file to test, and only that.');
 const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
 const PORT = 4477;
 
@@ -150,11 +151,13 @@ try {
           refused(invoke('plugin:opener|open_url', { url: 'https://example.com' })),
           refused(invoke('plugin:opener|open_path', { path: '/etc/passwd' })),
           refused(invoke('plugin:webview|create_webview_window', { options: { label: 'x', url: 'https://example.com' } })),
+          refused(invoke('plugin:updater|check')),
+          refused(invoke('plugin:updater|download_and_install', { rid: 1 })),
           refused(invoke('backend_send', { message: '{}\\n{}' })),
         ]).then(done);`,
       args: [],
     });
-    if (JSON.stringify(blocked) !== '[true,true,true,true,true]')
+    if (!Array.isArray(blocked) || blocked.length !== 7 || blocked.includes(false))
       throw new Error(`Allowed: ${JSON.stringify(blocked)}`);
   });
   await step('recovers from a crash of the backend', async () => {

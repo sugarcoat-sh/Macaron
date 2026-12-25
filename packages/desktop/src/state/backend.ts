@@ -67,6 +67,13 @@ export async function connect(): Promise<void> {
   }
 }
 
+/** Lets go of the backend, which is about to be ended on purpose. */
+export function disconnect(): void {
+  client?.close();
+  client = undefined;
+  backend.state = 'connecting';
+}
+
 function ready(): RpcClient {
   if (!client) throw new Error('Not connected.');
   return client;

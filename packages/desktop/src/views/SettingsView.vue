@@ -3,11 +3,14 @@ import { CircleAlert, CircleCheck, CircleMinus, CircleX } from '@lucide/vue';
 import { computed } from 'vue';
 import PageLayout from '../components/PageLayout.vue';
 import QueryState from '../components/QueryState.vue';
+import UpdateButton from '../components/UpdateButton.vue';
 import { setUp } from '../state/actions.ts';
 import { backend, call } from '../state/backend.ts';
+import { notifyError } from '../state/notices.ts';
 import { useQuery } from '../state/query.ts';
 import { perform } from '../state/tasks.ts';
 import { THEMES, theme } from '../state/theme.ts';
+import { checkNow, openRelease, updates } from '../state/updates.ts';
 
 const doctor = useQuery((signal) => call('doctor', {}, { signal }));
 const config = useQuery((signal) => call('config.inspect', {}, { signal }));
@@ -32,6 +35,14 @@ const settings = computed(() =>
     };
   }),
 );
+
+const automatic = computed(() => {
+  const value = config.data.value?.values.find(({ key }) => key === 'updates.check');
+  return {
+    on: !['false', '0'].includes(value?.value ?? ''),
+    origin: value && value.source !== 'user' ? value.origin : undefined,
+  };
+});
 
 async function set(key: string, value: string): Promise<void> {
   const options = { title: 'Changing a setting' };
@@ -76,6 +87,36 @@ async function prepare(): Promise<void> {
 
       <section class="stack">
         <div class="row">
+          <h2 class="spread">Updates</h2>
+          <button type="button" :disabled="updates.state !== 'idle'" @click="checkNow().catch((error) => notifyError(error, 'Could not look for a new version'))">
+            {{ updates.state === 'checking' ? 'Checking…' : 'Check for updates' }}
+          </button>
+        </div>
+        <div class="row">
+          <p class="spread selectable">
+            Macaron {{ backend.version }}
+            <span v-if="updates.version" class="muted newer">Version {{ updates.version }} is available</span>
+            <span v-else-if="updates.checkedAt" class="muted">is the newest version</span>
+          </p>
+          <template v-if="updates.version">
+            <button type="button" class="plain" @click="openRelease()">What’s new</button>
+            <UpdateButton />
+          </template>
+        </div>
+        <label class="check">
+          <input
+            type="checkbox"
+            :checked="automatic.on"
+            :disabled="automatic.origin !== undefined"
+            @change="set('updates.check', ($event.target as HTMLInputElement).checked ? '' : 'false')"
+          />
+          Look for new versions once a day
+        </label>
+        <small v-if="automatic.origin" class="muted">Set by {{ automatic.origin }}</small>
+      </section>
+
+      <section class="stack">
+        <div class="row">
           <h2 class="spread">Diagnostics</h2>
           <button type="button" :disabled="doctor.loading.value" @click="doctor.reload">Check again</button>
         </div>
@@ -92,8 +133,6 @@ async function prepare(): Promise<void> {
           <div v-if="!report.healthy"><button type="button" class="primary" @click="prepare">Install what is missing…</button></div>
         </QueryState>
       </section>
-
-      <p class="muted selectable">Macaron {{ backend.version }}</p>
     </div>
   </PageLayout>
 </template>
@@ -107,6 +146,10 @@ async function prepare(): Promise<void> {
 
 .row {
   gap: 18px;
+}
+
+.newer {
+  margin-left: 8px;
 }
 
 .list svg {

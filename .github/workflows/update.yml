@@ -1,0 +1,36 @@
+# Lets the desktop application replace itself with a newer one, on every system. Started by hand, as it builds two of them on each.
+name: Update
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, macos-latest, macos-26-intel, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: packages/desktop/src-tauri
+      - name: Install what Tauri needs
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev patchelf xdg-utils xvfb
+      - run: npm ci
+      - run: npm run desktop:sidecar
+      - run: ${{ runner.os == 'Linux' && 'xvfb-run' || '' }} node scripts/e2e-update.ts
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: 1

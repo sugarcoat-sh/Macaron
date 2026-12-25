@@ -1,12 +1,13 @@
 //! The window around the web frontend, and the process that does the work.
 //!
 //! The frontend cannot start programs or read files. It can talk to the `macaron rpc` that comes with the application, whose
-//! methods are fixed, open file dialogs, and show a file in the file manager.
+//! methods are fixed, open file dialogs, show a file in the file manager, and update the application to the latest release.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod backend;
 mod environment;
+mod updates;
 
 use std::sync::Mutex;
 use std::time::Duration;
@@ -17,6 +18,16 @@ use tauri::{RunEvent, State};
 
 #[derive(Default)]
 struct Session(Mutex<Option<Backend>>);
+
+impl Session {
+    /// Ends the backend, if there is one.
+    fn stop(&self) {
+        let backend = self.0.lock().ok().and_then(|mut session| session.take());
+        if let Some(backend) = backend {
+            backend.stop(STOP_TIMEOUT);
+        }
+    }
+}
 
 /// Starts the backend, replacing the one from before the page was reloaded or the backend crashed.
 #[tauri::command(async)]
@@ -68,23 +79,28 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Session::default())
+        .manage(updates::Updates::default())
         .setup(|app| {
             #[cfg(target_os = "macos")]
             add_settings_to_menu(app.handle())?;
             let _ = app;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![backend_start, backend_send])
+        .invoke_handler(tauri::generate_handler![
+            backend_start,
+            backend_send,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
+        ])
         .build(tauri::generate_context!())
         .expect("could not start the application")
         .run(|app, event| {
             if let RunEvent::Exit = event {
                 use tauri::Manager;
-                let backend = app.state::<Session>().0.lock().ok().and_then(|mut session| session.take());
-                if let Some(backend) = backend {
-                    backend.stop(STOP_TIMEOUT);
-                }
+                app.state::<Session>().stop();
             }
         });
 }

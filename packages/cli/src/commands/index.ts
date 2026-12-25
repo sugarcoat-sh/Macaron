@@ -14,6 +14,7 @@ import * as publishing from './publish.ts';
 import * as rpc from './rpc.ts';
 import * as signing from './signing.ts';
 import * as ui from './ui.ts';
+import { update } from './update.ts';
 
 export const GROUPS: Record<string, string> = {
   project: 'Inspect Android projects.',
@@ -136,6 +137,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   environment.configUnset,
   completion.completionInstall,
   completion.completionScriptCommand,
+  update,
   mcp.mcp,
   rpc.rpc,
   meta.raw,

@@ -104,6 +104,16 @@
       },
       "additionalProperties": {}
     },
+    "updates": {
+      "type": "object",
+      "properties": {
+        "check": {
+          "description": "Whether to look for a newer Macaron once a day, and tell about it. Default: true.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {}
+    },
     "aliases": {
       "description": "Device aliases. Values are ADB serials, or avd:<name> for emulators.",
       "type": "object",

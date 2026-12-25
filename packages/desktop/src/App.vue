@@ -20,12 +20,14 @@ import EmptyState from './components/EmptyState.vue';
 import NoticeList from './components/NoticeList.vue';
 import QuestionDialog from './components/QuestionDialog.vue';
 import TaskList from './components/TaskList.vue';
+import UpdateCard from './components/UpdateCard.vue';
 import { onOpenSettings } from './native.ts';
 import { backend, connect } from './state/backend.ts';
 import { questions } from './state/dialogs.ts';
 import { dragging, dropTarget, listenForDrops } from './state/drop.ts';
 import { currentView, go, VIEWS, type ViewName } from './state/navigation.ts';
 import { applyTheme } from './state/theme.ts';
+import { updates, watchForUpdates } from './state/updates.ts';
 import ApplicationsView from './views/ApplicationsView.vue';
 import BuildsView from './views/BuildsView.vue';
 import DevicesView from './views/DevicesView.vue';
@@ -72,7 +74,7 @@ applyTheme();
 const listeners: (() => void)[] = [];
 onMounted(async () => {
   window.addEventListener('keydown', onKey);
-  void connect();
+  void connect().then(() => listeners.push(watchForUpdates()));
   listeners.push(await listenForDrops(), await onOpenSettings(() => go('settings')));
 });
 onScopeDispose(() => {
@@ -101,9 +103,11 @@ onScopeDispose(() => {
         </button>
       </nav>
       <TaskList />
+      <UpdateCard />
     </aside>
     <main>
-      <EmptyState v-if="backend.state === 'stopped'" title="Macaron stopped working">
+      <EmptyState v-if="updates.state === 'installing'" title="Installing the new version…" />
+      <EmptyState v-else-if="backend.state === 'stopped'" title="Macaron stopped working">
         <div class="stack">
           <pre v-if="backend.problem">{{ backend.problem }}</pre>
           <div><button type="button" class="primary" @click="connect">Start it again</button></div>

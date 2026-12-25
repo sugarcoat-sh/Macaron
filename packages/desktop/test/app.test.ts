@@ -1,7 +1,7 @@
 /** The whole frontend, with the real backend and simulated Android tools. Only the native side is replaced. */
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type App, createApp } from 'vue';
@@ -12,6 +12,8 @@ let sdk: FakeSdk;
 let child: ChildProcessWithoutNullStreams | undefined;
 let started = 0;
 let drop: (event: DropEvent) => void;
+/** The newer version of the application there is, and what happened to it. */
+let update: { version: string; installable: boolean; log: string[]; fails?: boolean } | undefined;
 /** What the next file dialog returns. */
 let picked: string | undefined;
 
@@ -39,7 +41,21 @@ vi.mock('../src/native.ts', () => ({
   pickDirectory: async () => picked ?? null,
   pickTarget: async () => picked ?? null,
   reveal: async () => {},
-  openPage: async () => {},
+  openPage: async (url: string) => {
+    update?.log.push(url);
+  },
+  checkForUpdate: async () => update ?? null,
+  downloadUpdate: async (onProgress: (percent: number) => void) => {
+    onProgress(50);
+    update?.log.push('downloaded');
+  },
+  installUpdate: async () => {
+    // The real one ends the backend first.
+    child?.kill('SIGKILL');
+    update?.log.push('installed');
+    if (update?.fails) throw new Error('No space left.');
+    await new Promise(() => {});
+  },
 }));
 
 vi.stubGlobal(
@@ -66,6 +82,7 @@ async function open(fake: FakeSdk): Promise<void> {
 beforeEach(() => {
   localStorage.clear();
   started = 0;
+  update = undefined;
 });
 afterEach(async () => {
   app.unmount();
@@ -411,6 +428,79 @@ describe.skipIf(process.platform === 'win32')('the application', () => {
         expect(document.querySelector('main img')?.getAttribute('src')).toMatch(/^data:image/),
       );
     });
+  });
+
+  it('updates itself when told to', async () => {
+    update = { version: '9.9.9', installable: true, log: [] };
+    await open(new FakeSdk({ devices: [phone()] }));
+    await sees('Macaron 9.9.9 is available');
+    await click('What’s new');
+    await click('Install and restart');
+    await sees('Installing the new version…');
+    expect(update.log).toEqual([
+      'https://github.com/sugarcoat-sh/Macaron/releases/tag/v9.9.9',
+      'downloaded',
+      'installed',
+    ]);
+    // Another backend would keep the file from being replaced on Windows.
+    expect(started).toBe(1);
+  });
+
+  it('asks before an update ends what is running, and goes on if it fails', async () => {
+    update = { version: '9.9.9', installable: true, log: [], fails: true };
+    await open(new FakeSdk({ devices: [phone()] }));
+    await sees('Macaron 9.9.9 is available');
+    await click('Devices');
+    picked = join(sdk.home, 'demo.mp4');
+    await click('Device actions');
+    await click('Record the screen…');
+    await sees('Recording Acme Fake Phone');
+    await click('Install and restart');
+    await sees('Restart to update to 9.9.9?');
+    await click('Cancel', inDialog);
+    expect(update.log).toEqual(['downloaded']);
+    await click('Restart to update');
+    await click('Restart', inDialog);
+    await sees('No space left.');
+    await click('Applications');
+    await sees(APP);
+    expect(started).toBe(2);
+  });
+
+  it('only tells about updates it cannot install, and does not repeat itself', async () => {
+    const sdk = new FakeSdk({ devices: [phone()] });
+    update = { version: '9.9.9', installable: false, log: [] };
+    await open(sdk);
+    await sees('Macaron 9.9.9 is available');
+    await click('Download…');
+    expect(update.log).toEqual(['https://github.com/sugarcoat-sh/Macaron/releases/tag/v9.9.9']);
+    await click('Not now');
+    await until(() => expect(text()).not.toContain('9.9.9'));
+    await click('Settings');
+    await sees('9.9.9 is available');
+  });
+
+  it('looks for updates only when asked, if the user prefers that', async () => {
+    update = { version: '9.9.9', installable: true, log: [] };
+    const sdk = new FakeSdk({ devices: [phone()] });
+    await open(sdk);
+    await click('Settings');
+    const box = await until(() => {
+      const found = document.querySelector<HTMLInputElement>('input[type=checkbox]');
+      expect(found?.checked).toBe(true);
+      return found as HTMLInputElement;
+    });
+    box.click();
+    const file = join(sdk.home, '.config/macaron/config.json');
+    await until(() => expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ updates: { check: false } }));
+    app.unmount();
+    await open(sdk);
+    await sees('Acme Fake Phone');
+    await click('Settings');
+    await sees('Diagnostics');
+    expect(text()).not.toContain('9.9.9');
+    await click('Check for updates');
+    await sees('9.9.9 is available');
   });
 
   it('runs commands from the keyboard', async () => {

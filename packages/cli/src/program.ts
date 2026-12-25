@@ -1,11 +1,13 @@
 import { Macaron, MacaronError, type MacaronErrorCode, parseDuration } from '@sugarcoat.sh/macaron-core';
 import { Command as Commander, CommanderError, Option } from 'commander';
 import { COMMANDS, GROUPS } from './commands/index.ts';
+import { mentionUpdate, update } from './commands/update.ts';
 import { createContext, resolveInput } from './context.ts';
 import type { AnyCommand, CommandContext, Example, GlobalOptions } from './define.ts';
 import { exitCodeFor } from './exit-codes.ts';
 import { DEVICE_OPTION, GLOBAL_OPTIONS, type Parameter, parametersOf } from './options.ts';
 import { Prompts } from './prompts.ts';
+import { LOOK_FOR_UPDATE, lookForUpdate, thisProgram } from './self.ts';
 import { type Streams, Terminal } from './terminal.ts';
 import { VERSION } from './version.ts';
 
@@ -154,6 +156,13 @@ async function execute(
     return exitCodeFor(error.code);
   } finally {
     clearTimeout(timer);
+    if (interactive && !options.quiet && !command.passThrough && command !== update) {
+      await mentionUpdate(
+        macaron,
+        (text) => terminal.note(text),
+        () => lookForUpdate(env),
+      );
+    }
   }
 }
 
@@ -313,6 +322,12 @@ export async function main(argv: readonly string[], options: RunOptions = {}): P
     const { answer } = await import('./completion.ts');
     streams.stdout.write(await answer(argv.slice(1), { env, streams }));
     return 0;
+  }
+  if (argv[0] === LOOK_FOR_UPDATE) {
+    return new Macaron({ host: { env } }).updates.refresh(thisProgram()).then(
+      () => 0,
+      () => 1,
+    );
   }
   let exitCode = 0;
   const program = createProgram(async (command, input, raw) => {

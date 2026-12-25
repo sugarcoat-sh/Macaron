@@ -21,6 +21,7 @@ import { Scrcpy } from './scrcpy.ts';
 import { AndroidSdk } from './sdk.ts';
 import { planSetup, type SetupDependencies, type SetupOptions, setup } from './setup.ts';
 import { Signing } from './signing.ts';
+import { Updates } from './updates.ts';
 
 export interface MacaronOptions {
   /** Android SDK directory. Takes precedence over the environment and configuration files. */
@@ -50,6 +51,8 @@ export class Macaron {
   readonly signing: Signing;
   readonly artifacts: Artifacts;
   readonly play: Play;
+  /** Newer versions of the command line tool. */
+  readonly updates: Updates;
   readonly #host: Host;
   readonly #runner: ProcessRunner;
 
@@ -82,6 +85,7 @@ export class Macaron {
     this.signing = new Signing(host, this.java, this.sdk, runner, this.keys);
     this.artifacts = new Artifacts(host, this.sdk, bundletool);
     this.play = new Play(host, this.config, this.artifacts, this.signing, fetcher);
+    this.updates = new Updates(host, this.config, runner, fetcher);
   }
 
   /**

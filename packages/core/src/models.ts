@@ -462,3 +462,11 @@ export const publishResultSchema = z.object({
   published: z.boolean().describe('False if Google only checked it.'),
 });
 export type PublishResult = z.infer<typeof publishResultSchema>;
+
+export const installationSchema = z.object({
+  kind: z
+    .enum(['standalone', 'npm', 'homebrew', 'application', 'source'])
+    .describe('What installed it. The application is the desktop one, which has a macaron of its own.'),
+  file: z.string().describe('The program that runs.'),
+});
+export type Installation = z.infer<typeof installationSchema>;

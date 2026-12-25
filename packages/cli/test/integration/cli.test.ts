@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -33,6 +35,27 @@ async function prints(stream: Readable | null, text: string): Promise<void> {
 
 /** The fake tools are shell scripts. */
 const suite = describe.skipIf(process.platform === 'win32').concurrent;
+
+suite('updating', () => {
+  it('leaves a copy that runs from its source alone', async () => {
+    const server = createServer((_, response) => {
+      response.writeHead(302, { location: '/releases/tag/v99.0.0' }).end();
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const sdk = new FakeSdk();
+      sdk.env.MACARON_RELEASES_URL = `http://127.0.0.1:${port}/releases`;
+      const { json } = await sdk.run(['update', '--check', '--json']);
+      expect(json).toMatchObject({ success: true, latest: '99.0.0', available: true, updated: false });
+      if (process.env.MACARON_BIN) return;
+      const refused = await sdk.run(['update', '--json']);
+      expect(refused.json).toEqual(failure('UPDATE_NOT_POSSIBLE'));
+    } finally {
+      server.close();
+    }
+  });
+});
 
 suite('devices', () => {
   it('distinguishes ready, booting, offline and unauthorised devices', async () => {

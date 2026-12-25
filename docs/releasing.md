@@ -19,6 +19,8 @@ Starting the workflow by hand builds the same files without making a release.
 | `Macaron-macos-<arch>.dmg` | The application |
 | `Macaron-linux-<arch>.deb`, `.rpm`, `.AppImage` | The application. Needs WebKitGTK 4.1, which the packages depend on, and the AppImage contains |
 | `Macaron-windows-x64-setup.exe` | The application. Installs WebView2 where it is missing |
+| `Macaron-macos-<arch>.app.tar.gz` | What the application on macOS replaces itself with. The others use the installer or the AppImage |
+| `latest.json` | Tells installed applications about the release, with the signatures of what they download |
 | `SHA256SUMS`, `macaron.rb` | Checksums, and the Homebrew formula |
 
 Each file is attested: `gh attestation verify <file> --repo sugarcoat-sh/Macaron` proves that this repository built it.
@@ -43,6 +45,29 @@ notarised and stapled. The standalone file is notarised too, but a ticket cannot
 online.
 
 The Windows builds are not signed, so SmartScreen warns people who download them.
+
+## Updates of the application
+
+Installed applications only accept an update that was signed with a key of ours. It has nothing to do with those of Apple. Without it,
+releases are built without updates. To make one, outside of this repository, with a password of your own:
+
+```bash
+npx @tauri-apps/cli signer generate -w ~/macaron-updates.key
+```
+
+1. Add the content of `~/macaron-updates.key` as the secret `TAURI_SIGNING_PRIVATE_KEY`, and the password as
+   `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
+2. Put the content of `~/macaron-updates.key.pub`, which is public, in `plugins.updater.pubkey` of
+   [`tauri.conf.json`](../packages/desktop/src-tauri/tauri.conf.json).
+3. Keep the file and the password somewhere safe. **Applications that are installed will never accept another key.** If it is lost, everyone has
+   to install the next version by hand. If someone else gets it, together with write access to the releases, they can run what they want on the
+   computers of everyone who uses the application.
+
+The release fails if a file was not signed with the key that the application knows, or for another version. As a release is only found once it is
+published, and is the latest one, a draft or a pre-release reaches nobody.
+
+`node scripts/e2e-update.ts` builds two versions and lets one replace itself with the other. [`update.yml`](../.github/workflows/update.yml)
+does that on every system when it is started by hand.
 
 ## npm
 

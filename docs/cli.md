@@ -106,6 +106,7 @@ The same information is available as JSON from `macaron schema`, and as text fro
 | `NOT_ALLOWED` | 2 |
 | `PORT_RULE_NOT_FOUND` | 4 |
 | `PORT_UNAVAILABLE` | 1 |
+| `UPDATE_NOT_POSSIBLE` | 1 |
 | `SCREEN_CAPTURE_FAILED` | 1 |
 | `UI_UNAVAILABLE` | 1 |
 | `ELEMENT_NOT_FOUND` | 4 |
@@ -403,6 +404,30 @@ macaron logs --app com.example.app --json
 
 # Save logs to a file
 macaron logs --since 1h --output app.log
+```
+
+### macaron update
+
+Update Macaron itself.
+
+Replaces this command with the newest version, after comparing the download with its published checksum. A global npm installation is updated with npm. With Homebrew, use "brew upgrade macaron". For the SDK, see "macaron sdk update". Interactive commands mention a new version once a day. To turn that off: macaron config set updates.check false
+
+```text
+macaron update [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `--check` | Only tell whether there is a newer version. |
+
+Supports `--dry-run`. Errors: `DOWNLOAD_FAILED`, `CHECKSUM_MISMATCH`, `UPDATE_NOT_POSSIBLE`, `FILE_WRITE_FAILED`, `TOOL_FAILED`.
+
+```bash
+# Get the newest version
+macaron update
+
+# Only look
+macaron update --check
 ```
 
 ### macaron mcp
@@ -2525,7 +2550,7 @@ macaron config get <key> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials, updates.check or aliases.<name>. |
 
 Errors: `CONFIG_INVALID`.
 
@@ -2544,7 +2569,7 @@ macaron config set <key> <value> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials, updates.check or aliases.<name>. |
 | `<value>` | New value. |
 | `--project` | Write to the project file, macaron.config.json, instead of the user file. |
 
@@ -2568,7 +2593,7 @@ macaron config unset <key> [options]
 
 | Argument | Description |
 | --- | --- |
-| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials or aliases.<name>. |
+| `<key>` | One of sdk.path, java.home, device, emulator.default, emulator.profile, emulator.apiLevel, project.directory, project.module, build.variant, signing.key, play.credentials, updates.check or aliases.<name>. |
 | `--project` | Write to the project file, macaron.config.json, instead of the user file. |
 
 Supports `--dry-run`. Errors: `CONFIG_INVALID`.

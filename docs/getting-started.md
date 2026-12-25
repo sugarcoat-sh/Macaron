@@ -19,6 +19,20 @@ add the directory to your `PATH`.
 **The desktop application** is on the releases page too, and brings its own copy of the command line tool. See
 [its guide](desktop.md).
 
+### Updating
+
+`macaron update` replaces the command with the newest version, or lets npm do so if that installed it. Once a day, a command that runs in a
+terminal looks for a new version in the background, and the next one mentions it. Scripts, CI and `--json` never do.
+
+The desktop application looks once a day too, and offers to install what it finds. It never does so by itself. The `.deb` and `.rpm`
+packages only tell about it: download and install the new one.
+
+Both ask GitHub, or npm, which version is the newest, and send nothing about you or your projects. To turn it off for both:
+
+```bash
+macaron config set updates.check false
+```
+
 ### From source
 
 ```bash

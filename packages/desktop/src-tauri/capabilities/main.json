@@ -6,11 +6,20 @@
   "permissions": [
     "allow-backend-start",
     "allow-backend-send",
+    "allow-update-check",
+    "allow-update-download",
+    "allow-update-install",
     "core:event:allow-listen",
     "core:event:allow-unlisten",
     "dialog:allow-open",
     "dialog:allow-save",
     "opener:allow-reveal-item-in-dir",
-    { "identifier": "opener:allow-open-url", "allow": [{ "url": "https://developer.android.com/*" }] }
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        { "url": "https://developer.android.com/*" },
+        { "url": "https://github.com/sugarcoat-sh/Macaron/releases/*" }
+      ]
+    }
   ]
 }

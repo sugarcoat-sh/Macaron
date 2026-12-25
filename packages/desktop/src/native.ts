@@ -49,9 +49,32 @@ export async function reveal(path: string): Promise<void> {
   await revealItemInDir(path);
 }
 
-/** Opens a page in the browser. Only those of developer.android.com are allowed. */
+/** Opens a page in the browser. Only those of developer.android.com and the releases of Macaron are allowed. */
 export async function openPage(url: string): Promise<void> {
   await openUrl(url);
+}
+
+export interface AvailableUpdate {
+  version: string;
+  /** False for the packages of Linux distributions, which are updated by their package manager. */
+  installable: boolean;
+}
+
+/** Looks for a newer version of the application. */
+export async function checkForUpdate(): Promise<AvailableUpdate | null> {
+  return invoke('update_check');
+}
+
+/** Downloads the version that was found, and checks its signature. */
+export async function downloadUpdate(onProgress: (percent: number) => void): Promise<void> {
+  const progress = new Channel<number>();
+  progress.onmessage = onProgress;
+  await invoke('update_download', { progress });
+}
+
+/** Replaces the application, and restarts it. The backend is gone after this, even if it fails. */
+export async function installUpdate(): Promise<void> {
+  await invoke('update_install');
 }
 
 export type DropEvent = { type: 'over' } | { type: 'leave' } | { type: 'drop'; paths: string[] };

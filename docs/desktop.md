@@ -29,6 +29,9 @@ emulator that has started keeps running.
 
 Anything that deletes something first tells what it is about to do.
 
+A new version is announced at the bottom left. **Install and restart** downloads it and puts it in place of the old one, and asks first if
+that would cancel something. **Settings** has a button to look for one, and turns off looking by itself.
+
 ## Building it
 
 [Releases](getting-started.md) have it ready to install. Building it takes Node.js 24, [Rust](https://rustup.rs) and, depending on the system:
@@ -65,7 +68,10 @@ The frontend shows text from devices, so it is treated as the part that could be
 
 - It loads nothing from the network, and its content security policy only allows the scripts it comes with.
 - It cannot start programs, and has no access to files of its own. [Its permissions](../packages/desktop/src-tauri/capabilities/main.json)
-  are two commands to talk to the backend, file dialogs, showing a file in the file manager, and opening pages of developer.android.com.
+  are two commands to talk to the backend, three to update the application, file dialogs, showing a file in the file manager, and opening
+  pages of developer.android.com and of the releases of Macaron.
+- It can start an update, but not choose one. The Rust part only takes them from the releases of Macaron, and only installs a newer version
+  that was signed, as that version, with the [key](releasing.md#updates-of-the-application) it knows.
 - The backend has no method to run a shell or arbitrary tools, and does not destroy anything that was not confirmed.
 - Those methods do include copying files to and from devices, building projects and signing. Someone who controls the frontend could use
   them. The confirmation protects against mistakes, not against that.

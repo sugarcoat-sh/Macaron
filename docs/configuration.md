@@ -23,6 +23,7 @@ Values are taken from the first of these that has one:
 | `build.variant` | | Variant to build when neither `--variant`, `--release` nor `--debug` is given |
 | `signing.key` | `MACARON_KEY` | Name of the key that `macaron sign` uses |
 | `play.credentials` | `MACARON_PLAY_CREDENTIALS`, `GOOGLE_APPLICATION_CREDENTIALS` | Key file of the service account that [publishes to Google Play](publishing.md). Keep it out of the project |
+| `updates.check` | `MACARON_UPDATES_CHECK` | `false` stops looking for [new versions of Macaron](getting-started.md#updating) once a day |
 | `aliases.<name>` | | Device alias, usually set with `macaron device alias` |
 
 ```json
