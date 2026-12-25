@@ -44,6 +44,10 @@ On macOS and Windows, by CI on every push:
 - Storing passwords in the macOS Keychain and the Windows Credential Manager.
 - On macOS also every command against simulated tools, and tab completion in zsh and bash.
 
+Updates, by CI: the standalone command replaces itself with a newer build on every push, on Linux, macOS and Windows. Started by hand, so
+does the packaged desktop app, on those and on both kinds of Mac. Both get the new version from a server on the same computer, and the app's
+is signed with a key made for the test. Going from one release on GitHub to the next, and updating with npm, have not been tried for real.
+
 By the release workflow: signing with a Developer ID and notarisation, on Apple silicon and Intel.
 
 On a Mac with Apple silicon and an emulator running Android 16 (API 36) with hardware acceleration: `setup`, `run`, the device
@@ -63,7 +67,7 @@ Only against simulated tools (`packages/cli/test/integration`):
 
 Not at all:
 
-- Emulators and devices on Windows. The desktop app is only built there.
+- Emulators and devices on Windows. The desktop app is only built, started and updated there.
 - Mirroring with scrcpy beyond starting and ending it. The emulator without hardware acceleration gives it no picture.
 - Signing on Windows. The builds are not signed.
 - Building React Native, Flutter and Cordova projects. Finding them has unit tests.
