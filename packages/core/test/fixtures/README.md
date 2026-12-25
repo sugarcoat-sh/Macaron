@@ -17,3 +17,5 @@ throwaway keys. In the `tampered` ones a file was changed after signing, and in 
 `bundle-manifest.xml` is what bundletool 1.18.3 prints for an App Bundle of `e2e/gradle-app`. `play-api.json` holds the parts
 of the Android Publisher API's discovery document that `play.ts` relies on. No answers of Google Play itself were captured:
 the server in `play.test.ts` is written after the documentation.
+
+`screen.h264` is what `screenrecord --output-format=h264 --size 288x624` sent while the Settings app was scrolled on the same emulator.

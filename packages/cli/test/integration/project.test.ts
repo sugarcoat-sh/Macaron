@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { FakeSdk, phone } from './fake-sdk.ts';
@@ -181,6 +181,8 @@ suite('projects', () => {
       tests: { total: 1, passed: 1, failed: 0, device: 'PHONE1' },
     });
     expect(sdk.gradleCalls().at(-1)?.serial).toBe('PHONE1');
+    // Without this, the app and its data would be gone afterwards.
+    expect(sdk.gradleCalls().at(-1)?.args.join(' ')).toContain('leaveApksInstalledAfterRun=true');
     expect((await sdk.run(['clean', '--project', root, '--json'])).json).toMatchObject({ success: true });
     expect(sdk.gradleCalls().at(-1)?.task).toBe('clean');
   });
@@ -217,6 +219,37 @@ suite('projects', () => {
         .find((args) => args.includes('install'))
         ?.at(-1),
     ).toMatch(/arm\.apk$/);
+  });
+
+  it('offers the last builds without asking Gradle', async () => {
+    const sdk = new FakeSdk({ devices: [phone({ packages: { [PACKAGE]: { uid: 10130 } } })] });
+    const root = sdk.project('shop', SIMPLE);
+    const none = await sdk.run(['run', '--last', '--json']);
+    expect(none.json).toEqual(failure('ARTIFACT_NOT_FOUND'));
+    await sdk.run(['build', '--json']);
+    await sdk.run(['build', '--release', '--format', 'aab', '--json']);
+    const asked = sdk.gradleCalls().length;
+
+    const { json } = await sdk.run(['project', 'builds', '--json']);
+    const apk = join(root, 'app/build/outputs/apk/debug/app-debug.apk');
+    expect(json).toMatchObject({
+      builds: [
+        { variant: 'release', format: 'aab' },
+        { variant: 'debug', format: 'apk', applicationId: PACKAGE, artifacts: [{ path: apk, bytes: 3 }] },
+      ],
+    });
+    const ran = await sdk.run(['run', '--last', '--json']);
+    expect(ran.json).toMatchObject({ build: { variant: 'debug' }, launch: { package: PACKAGE } });
+    expect(sdk.calls('adb').some((call) => call.includes(apk))).toBe(true);
+    expect((await sdk.run(['run', '--last', '--release', '--json'])).json).toEqual(
+      failure('ARTIFACT_NOT_FOUND'),
+    );
+    expect(sdk.gradleCalls()).toHaveLength(asked);
+
+    // What was deleted is not offered.
+    rmSync(join(root, 'app/build/outputs/apk'), { recursive: true });
+    const left = await sdk.run(['project', 'builds', '--json']);
+    expect(left.json).toMatchObject({ builds: [{ variant: 'release' }] });
   });
 
   it('says how to get a device before building anything', async () => {

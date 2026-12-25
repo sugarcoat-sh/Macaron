@@ -228,21 +228,30 @@ export class Adb {
   }
 
   /** Yields the output of a long-running device command line by line. */
-  async *lines(
+  lines(
     serial: string,
     args: readonly string[],
     signal?: AbortSignal,
     options: { shielded?: boolean } = {},
   ): AsyncGenerator<string, void, void> {
+    return splitLines(this.stream(serial, args, signal, options));
+  }
+
+  /** The same as it arrives, for output that is not text. */
+  async *stream(
+    serial: string,
+    args: readonly string[],
+    signal?: AbortSignal,
+    options: { shielded?: boolean } = {},
+  ): AsyncGenerator<Buffer, void, void> {
     await this.#ensureServer(signal);
     const env = await this.#sdk.toolEnvironment();
-    const chunks = this.#runner.stream(await this.#sdk.tool('adb'), ['-s', serial, ...args], {
-      ...options,
-      signal,
-      env,
-    });
     try {
-      yield* splitLines(chunks);
+      yield* this.#runner.stream(await this.#sdk.tool('adb'), ['-s', serial, ...args], {
+        ...options,
+        signal,
+        env,
+      });
     } catch (error) {
       if (error instanceof MacaronError && error.code === 'TOOL_FAILED') {
         throw translateAdbError(error.message, serial) ?? error;

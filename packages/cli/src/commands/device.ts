@@ -170,17 +170,30 @@ export const deviceDisconnect = defineCommand({
   summary: 'Disconnect a device connected over the network.',
   input: z.object({ address: addressField }),
   positionals: ['address'],
-  output: z.object({ address: z.string() }),
+  output: z.object({
+    address: z.string(),
+    reconnects: z
+      .boolean()
+      .describe(
+        'ADB finds paired devices by itself, and will connect to this one again while Wireless debugging is on.',
+      ),
+  }),
   errors: ['DEVICE_NOT_FOUND'],
   examples: [
     { command: 'macaron device disconnect 192.168.1.20:37099', description: 'Close the connection' },
   ],
   plan: async (_, { address }) => ({ summary: `Disconnect ${address}.`, effects: [] }),
   run: async ({ macaron, signal }, { address }) => {
-    await macaron.devices.disconnect(address, { signal });
-    return { address };
+    const { reconnects } = await macaron.devices.disconnect(address, { signal });
+    return { address, reconnects };
   },
-  render: ({ terminal }, { address }) => terminal.success(`Disconnected ${address}`),
+  render: ({ terminal }, { address, reconnects }) => {
+    terminal.success(`Disconnected ${address}`);
+    if (reconnects)
+      terminal.note(
+        'It comes back by itself while Wireless debugging is on. To prevent that, forget this computer on the device, under "Paired devices".',
+      );
+  },
 });
 
 export const devicePair = defineCommand({
@@ -188,10 +201,16 @@ export const devicePair = defineCommand({
   summary: 'Pair with a device for wireless debugging.',
   description:
     'On the device, open Developer options > Wireless debugging > Pair device with pairing code. ' +
+    'Connects to it as well if it can be found on the network. ' +
     'Scripts can provide the code in MACARON_PAIRING_CODE, which keeps it out of the shell history.',
   input: z.object({ address: addressField }),
   positionals: ['address'],
-  output: z.object({ address: z.string() }),
+  output: z.object({
+    address: z.string(),
+    device: deviceSchema
+      .nullable()
+      .describe('Null if it was not found. Connect to it with its other address then.'),
+  }),
   errors: ['DEVICE_CONNECTION_FAILED'],
   examples: [{ command: 'macaron device pair 192.168.1.20:41235', description: 'Pair, asking for the code' }],
   prompt: {
@@ -199,17 +218,18 @@ export const devicePair = defineCommand({
       prompts?.text('Address shown next to the pairing code', { placeholder: '192.168.1.20:41235' }),
   },
   plan: async (_, { address }) => ({ summary: `Pair with ${address}.`, effects: [] }),
-  run: async ({ macaron, signal, prompts }, { address }) => {
+  run: async ({ macaron, signal, prompts, onProgress }, { address }) => {
     const code = process.env.MACARON_PAIRING_CODE ?? (await prompts?.secret('Pairing code'));
     if (!code) {
       throw new MacaronError('MISSING_ARGUMENT', 'The pairing code is missing.', {
         suggestion: 'Set MACARON_PAIRING_CODE.',
       });
     }
-    await macaron.devices.pair(address, code, { signal });
-    return { address };
+    const device = await macaron.devices.pair(address, code, { signal, onProgress });
+    return { address, device: device?.summary ?? null };
   },
-  render: ({ terminal }, { address }) => {
+  render: ({ terminal }, { address, device }) => {
+    if (device) return terminal.success(`Paired and connected to ${device.name}`);
     terminal.success(`Paired with ${address}`);
     terminal.note(
       'Now connect with "macaron device connect". The port differs from the one used for pairing.',

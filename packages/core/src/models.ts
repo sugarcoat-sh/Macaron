@@ -26,6 +26,10 @@ export type DeviceStatus = z.infer<typeof deviceStatusSchema>;
 
 export const deviceSchema = z.object({
   id: z.string().describe('ADB serial. Pass this to --device.'),
+  serial: z
+    .string()
+    .nullable()
+    .describe('Serial number of the hardware, which stays the same over USB and Wi-Fi. Null for emulators.'),
   name: z.string().describe('Alias, virtual device name or model, whichever is most specific.'),
   alias: z.string().nullable(),
   kind: z.enum(['physical', 'emulator']),
@@ -337,10 +341,15 @@ export const buildResultSchema = z.object({
   format: buildFormatSchema,
   applicationId: z.string().nullable(),
   artifacts: z.array(artifactSchema),
+  builtAt: z.string().describe('ISO 8601.'),
   durationMs: z.number(),
   logFile: z.string().describe('Complete output of Gradle.'),
 });
 export type BuildResult = z.infer<typeof buildResultSchema>;
+
+/** An earlier build whose files are still there. Its log may not be. */
+export const savedBuildSchema = buildResultSchema.omit({ logFile: true });
+export type SavedBuild = z.infer<typeof savedBuildSchema>;
 
 /** An error in a source file. Part of the details of BUILD_FAILED. */
 export interface BuildProblem {

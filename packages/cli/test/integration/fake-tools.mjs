@@ -113,6 +113,18 @@ async function shell(device, line) {
   if (line.startsWith('am start'))
     return say('Starting: Intent\nStatus: ok\nLaunchState: COLD\nTotalTime: 120\nComplete');
   if (line.startsWith('input ')) return;
+  const display = () => {
+    const { asleep, rotated } = read().devices.find(({ serial }) => serial === device.serial) ?? {};
+    const size = rotated ? '2340x1080' : '1080x2340';
+    return `  mWakefulness=${asleep ? 'Dozing' : 'Awake'}\n    init=1080x2340 440dpi cur=${size} app=${size}`;
+  };
+  if (line.startsWith('dumpsys power')) return say(display());
+  if (line.startsWith('while echo "$(dumpsys power')) {
+    for (;;) {
+      say(`${display()}\n--`);
+      await sleep(50);
+    }
+  }
   if (line.startsWith('screenrecord --help')) {
     const limit = device.recorder === 'old' ? '' : ' Set to 0\n    to remove the time limit.';
     return say(`Options:\n--time-limit TIME\n    Set the maximum recording time, in seconds.${limit}`);
@@ -162,12 +174,35 @@ async function adb() {
     return mode === 'garbage'
       ? say('\u0000\u0001 nonsense \n\n???')
       : say(`List of devices attached\n${table()}`);
-  if (args[0] === 'connect') return say(`failed to connect to '${args[1]}': Connection refused`);
+  const { network } = read();
+  const wireless = (serial) => ({ ...network.device, serial, state: 'device' });
+  if (args[0] === 'connect') {
+    if (network?.address !== args[1]) return say(`failed to connect to '${args[1]}': Connection refused`);
+    if (read().devices.some(({ serial }) => serial === args[1]))
+      return say(`already connected to ${args[1]}`);
+    update((state) => state.devices.push(wireless(args[1])));
+    return say(`connected to ${args[1]}`);
+  }
+  if (args[0] === 'disconnect') {
+    if (!read().devices.some(({ serial }) => serial === args[1])) die(`error: no such device '${args[1]}'`);
+    update((state) => {
+      state.devices = state.devices.filter(({ serial }) => serial !== args[1]);
+    });
+    return say(`disconnected ${args[1]}`);
+  }
+  if (args[0] === 'mdns')
+    return say(
+      `List of discovered mdns services\n${network ? `${network.name}\t_adb-tls-connect._tcp\t${network.address}` : ''}`,
+    );
   if (args[0] === 'pair') {
     const code = readFileSync(0, 'utf8').trim();
-    return code === '123456'
-      ? say(`Enter pairing code: Successfully paired to ${args[1]}`)
-      : die('Failed: Wrong password');
+    if (code !== '123456') die('Failed: Wrong password');
+    // As the real server does, connects to it by itself.
+    if (network?.discovered)
+      update((state) => state.devices.push(wireless(`${network.name}._adb-tls-connect._tcp`)));
+    return say(
+      `Enter pairing code: Successfully paired to ${args[1]}${network ? ` [guid=${network.name}]` : ''}`,
+    );
   }
   if (args[0] === 'track-devices') {
     let last;
@@ -233,6 +268,14 @@ async function adb() {
     }
     cpSync(from, to, { recursive: true });
     return say(`${basename(from)}: 1 file ${command}ed, 0 skipped. 1.0 MB/s (3 bytes in 0.003s)`);
+  }
+  if (command === 'exec-out' && rest[0].startsWith('screenrecord --output-format=h264')) {
+    if (device.recorder === 'fails' || (device.recorder === 'picky' && rest[0].includes('--size'))) {
+      process.stdout.write('ERROR: unable to configure video/avc codec\n');
+      return;
+    }
+    process.stdout.write(readFileSync(join(sdk, 'screen.h264')));
+    return sleep(60_000);
   }
   if (command === 'exec-out') {
     const png = readFileSync(join(sdk, 'screenshot.png'));
@@ -373,6 +416,7 @@ async function gradlew() {
   }
   // What the task creates, and what it prints when it fails.
   const outputs = join(answers, task.split(':').at(-1));
+  if (existsSync(`${outputs}.wait`)) await sleep(Number(readFileSync(`${outputs}.wait`, 'utf8')));
   if (existsSync(outputs)) cpSync(outputs, join(process.cwd(), 'app/build'), { recursive: true });
   if (existsSync(`${outputs}.txt`)) die(readFileSync(`${outputs}.txt`, 'utf8'));
   say('BUILD SUCCESSFUL in 1s');

@@ -2,6 +2,7 @@
 import { Plus, Trash2, Waypoints } from '@lucide/vue';
 import { reactive } from 'vue';
 import DeviceGate from '../components/DeviceGate.vue';
+import DeviceSelect from '../components/DeviceSelect.vue';
 import EmptyState from '../components/EmptyState.vue';
 import PageLayout from '../components/PageLayout.vue';
 import QueryState from '../components/QueryState.vue';
@@ -46,6 +47,7 @@ const endpoint = (value: string) => value.replace(/^tcp:/, 'port ');
 
 <template>
   <PageLayout title="Networking">
+    <template #actions><DeviceSelect /></template>
     <DeviceGate v-slot="{ device }">
       <div class="stack networking">
         <form class="panel add" @submit.prevent="add(device.id)">

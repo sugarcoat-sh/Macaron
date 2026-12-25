@@ -2,6 +2,7 @@ import { createWriteStream } from 'node:fs';
 import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { finished } from 'node:stream/promises';
+import { BuildRecords } from './builds.ts';
 import { stateDirectory } from './config.ts';
 import { MacaronError } from './errors.ts';
 import {
@@ -23,6 +24,7 @@ import type {
   ProjectLocation,
   ProjectModule,
   ProjectVariant,
+  SavedBuild,
   TestResult,
 } from './models.ts';
 import type { ProcessRunner } from './process.ts';
@@ -41,6 +43,11 @@ import {
 const MODEL_TASK = 'macaronModel';
 const MODEL_MARKER = 'MACARON-MODEL ';
 const LOGS_KEPT = 20;
+/**
+ * The Android Gradle Plugin uninstalls the app after instrumented tests, along with its data. Android Studio passes this too.
+ * Plugins that do not know it ignore it.
+ */
+const KEEP_INSTALLED = '-Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true';
 
 /**
  * Asks the Android Gradle Plugin for the modules and variants of a project. Passed to Gradle as an init script,
@@ -147,6 +154,7 @@ export class Project {
   readonly #java: Java;
   readonly #sdk: AndroidSdk;
   readonly #runner: ProcessRunner;
+  readonly #records: BuildRecords;
   #modules: Promise<ProjectModule[]> | undefined;
 
   constructor(location: ProjectLocation, host: Host, java: Java, sdk: AndroidSdk, runner: ProcessRunner) {
@@ -155,6 +163,7 @@ export class Project {
     this.#java = java;
     this.#sdk = sdk;
     this.#runner = runner;
+    this.#records = new BuildRecords(host);
   }
 
   async #wrapperVersion(): Promise<string | undefined> {
@@ -393,7 +402,7 @@ export class Project {
     const prefix = module.path === ':' ? ':' : `${module.path}:`;
     const run = await this.#gradle('project.build', [`${prefix}${verb}${capitalise(variant.name)}`], options);
     if (run.exitCode !== 0) throw this.#failure(run);
-    const found = format === 'aab' ? await findBundles(module, variant) : await findApks(module, variant);
+    const found = await findArtifacts(format, module.buildDirectory, variant.name);
     if (found.artifacts.length === 0) {
       throw new MacaronError(
         'ARTIFACT_NOT_FOUND',
@@ -404,15 +413,62 @@ export class Project {
         },
       );
     }
-    return {
+    const build = {
       module: module.path,
       variant: variant.name,
       format,
       applicationId: found.applicationId ?? variant.applicationId,
-      artifacts: found.artifacts,
+      builtAt: new Date().toISOString(),
       durationMs: run.durationMs,
-      logFile: run.logFile,
     };
+    await this.#records.save({
+      ...build,
+      project: this.location.gradleRoot,
+      buildType: variant.buildType,
+      buildDirectory: module.buildDirectory,
+    });
+    return { ...build, artifacts: found.artifacts, logFile: run.logFile };
+  }
+
+  /**
+   * The last build of each variant and format that Macaron made, newest first, as far as its files are still there. Does not
+   * run Gradle, and does not know whether the sources have changed since.
+   */
+  async builds(selection: VariantSelection & { format?: BuildFormat } = {}): Promise<SavedBuild[]> {
+    const { module, variant, buildType, format } = selection;
+    const wanted = (await this.#records.list(this.location.gradleRoot)).filter(
+      (record) =>
+        (module === undefined || record.module === `:${module.replace(/^:/, '')}`) &&
+        (variant === undefined || record.variant.toLowerCase() === variant.toLowerCase()) &&
+        (buildType === undefined || record.buildType === buildType) &&
+        (format === undefined || record.format === format),
+    );
+    const builds = await Promise.all(
+      wanted.map(async (record): Promise<SavedBuild> => {
+        const found = await findArtifacts(record.format, record.buildDirectory, record.variant);
+        const { builtAt, durationMs } = record;
+        return {
+          module: record.module,
+          variant: record.variant,
+          format: record.format,
+          applicationId: found.applicationId ?? record.applicationId,
+          artifacts: found.artifacts,
+          ...{ builtAt, durationMs },
+        };
+      }),
+    );
+    return builds.filter(({ artifacts }) => artifacts.length > 0);
+  }
+
+  /** The newest of these APKs. */
+  async lastBuild(selection: VariantSelection = {}): Promise<SavedBuild> {
+    const [last] = await this.builds({ ...selection, format: 'apk' });
+    if (last) return last;
+    const what = selection.variant ?? selection.buildType;
+    throw new MacaronError('ARTIFACT_NOT_FOUND', `There is no earlier build${what ? ` of ${what}` : ''}.`, {
+      suggestion: 'Build it first with "macaron build". Building it with other tools does not count.',
+      details: { project: this.location.gradleRoot },
+    });
   }
 
   /** Runs unit tests on this computer or, with `device`, instrumented tests on that device. */
@@ -424,6 +480,8 @@ export class Project {
     const prefix = module.path === ':' ? ':' : `${module.path}:`;
     const run = await this.#gradle('project.test', ['--continue', `${prefix}${task}`], {
       ...options,
+      gradleArgs:
+        options.device === undefined ? options.gradleArgs : [KEEP_INSTALLED, ...(options.gradleArgs ?? [])],
       // The Android Gradle Plugin runs tests on every connected device unless told otherwise.
       env: options.device === undefined ? {} : { ANDROID_SERIAL: options.device },
     });
@@ -491,11 +549,11 @@ interface OutputMetadata {
 type Found = { artifacts: Artifact[]; applicationId: string | null };
 
 /** The plugin describes the APKs of each variant in a file next to them, whatever their names are. */
-async function findApks(module: ProjectModule, variant: ProjectVariant): Promise<Found> {
-  const root = join(module.buildDirectory, 'outputs', 'apk');
+async function findApks(buildDirectory: string, variant: string): Promise<Found> {
+  const root = join(buildDirectory, 'outputs', 'apk');
   for (const file of await filesBelow(root, /^output-metadata\.json$/)) {
     const metadata = JSON.parse((await readTextIfExists(file)) ?? '{}') as OutputMetadata;
-    if (metadata.variantName !== variant.name) continue;
+    if (metadata.variantName !== variant) continue;
     const artifacts: Artifact[] = [];
     for (const element of metadata.elements ?? []) {
       const path = join(file, '..', element.outputFile ?? '');
@@ -515,8 +573,8 @@ async function findApks(module: ProjectModule, variant: ProjectVariant): Promise
   return { artifacts: [], applicationId: null };
 }
 
-async function findBundles(module: ProjectModule, variant: ProjectVariant): Promise<Found> {
-  const root = join(module.buildDirectory, 'outputs', 'bundle', variant.name);
+async function findBundles(buildDirectory: string, variant: string): Promise<Found> {
+  const root = join(buildDirectory, 'outputs', 'bundle', variant);
   const files = await filesBelow(root, /\.aab$/);
   const artifacts = await Promise.all(
     files.map(
@@ -532,6 +590,9 @@ async function findBundles(module: ProjectModule, variant: ProjectVariant): Prom
   );
   return { artifacts, applicationId: null };
 }
+
+const findArtifacts = (format: BuildFormat, buildDirectory: string, variant: string): Promise<Found> =>
+  (format === 'aab' ? findBundles : findApks)(buildDirectory, variant);
 
 /** Adds up all reports in a directory that were written since a time. */
 async function readTestReports(directory: string, since: number): Promise<TestReport> {

@@ -4,6 +4,7 @@ import { MacaronError } from './errors.ts';
 import type { Recording, Screenshot } from './models.ts';
 import { type RecordOptions, record } from './recording.ts';
 import type { MirrorOptions } from './scrcpy.ts';
+import { type ScreenEvent, type ScreenStreamOptions, streamScreen } from './screen-stream.ts';
 import { writeFileAtomic } from './util.ts';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -79,6 +80,11 @@ export class Screen {
       });
     }
     return { path, width, height, bytes: data.length };
+  }
+
+  /** Shows the screen live, as video. Runs until stopped. */
+  stream(options: ScreenStreamOptions = {}): AsyncGenerator<ScreenEvent, void, void> {
+    return streamScreen(this.#device, this.#context, options);
   }
 
   /** Records the screen to an MP4 file, replacing any file already there. Without sound. */

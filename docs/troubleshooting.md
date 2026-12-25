@@ -17,8 +17,12 @@ authorisations** in the developer options, and connect it again.
 **Devices come and go, or `ADB_SERVER_FAILED`.** Two versions of `adb` are probably taking turns to restart the server. `macaron doctor`
 names the other one, which is often from a package manager, or part of another tool.
 
-**Without a cable**, on Android 11 or newer: `macaron device pair`, then `macaron device connect`. The phone shows a different port for
-each.
+**Without a cable**, on Android 11 or newer: `macaron device pair` with the address and code that **Pair device with pairing code** shows.
+That connects as well. If it could not find the phone, use `macaron device connect` with the address from the page **Wireless debugging**
+itself, whose port is a different one.
+
+**A phone comes back after `macaron device disconnect`.** ADB finds paired phones on the network and connects to them by itself. To prevent
+that, turn off **Wireless debugging** on the phone, or forget this computer there, under **Paired devices**.
 
 **`macaron screen mirror` needs scrcpy.** `brew install scrcpy` on macOS, `winget install --exact Genymobile.scrcpy` on Windows, and on
 Linux as [its guide](https://github.com/Genymobile/scrcpy/blob/master/doc/linux.md) says. Taking screenshots and recording work without it.

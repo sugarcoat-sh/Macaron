@@ -69,6 +69,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   app.unmount();
+  vi.stubGlobal('VideoDecoder', undefined);
   // Until its backend has ended, this application would talk to that of the next test.
   if (child?.exitCode === null && child.signalCode === null) {
     const ended = once(child, 'close');
@@ -103,6 +104,11 @@ async function enter(name: string, value: string): Promise<void> {
   const input = (await until(() => control(name))) as HTMLInputElement;
   input.value = value;
   input.dispatchEvent(new Event('input'));
+}
+async function choose(name: string, value: string): Promise<void> {
+  const select = (await until(() => control(name))) as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
 }
 const press = (key: string) =>
   window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true, bubbles: true, cancelable: true }));
@@ -229,6 +235,182 @@ describe.skipIf(process.platform === 'win32')('the application', () => {
     await sees(/at least 6 characters/);
     await click('Cancel', inDialog);
     await until(() => expect(document.querySelectorAll('input[type=password]')).toHaveLength(0));
+  });
+
+  it('chooses the device on the pages about one', async () => {
+    const other = {
+      packages: { 'com.example.second': { uid: 10140 } },
+      props: { 'ro.product.model': 'Second' },
+    };
+    await open(new FakeSdk({ devices: [phone({ serial: 'A' }), phone({ serial: 'B', ...other })] }));
+    await click('Applications');
+    await sees(APP);
+    await choose('Device', 'B');
+    await sees('com.example.second');
+    await until(() => expect(text()).not.toContain(APP));
+  });
+
+  it('pairs with a device, which appears once, and stays away after disconnecting', async () => {
+    const found = 'adb-R5CT-x1y2z3._adb-tls-connect._tcp';
+    const network = {
+      name: 'adb-R5CT-x1y2z3',
+      address: '10.0.0.1:37099',
+      discovered: true,
+      device: { props: { 'ro.serialno': 'R5CT', 'ro.product.model': 'Wireless' } },
+    };
+    await open(new FakeSdk({ network }));
+    await click('Devices');
+    await click('Connect over Wi-Fi');
+    const submit = async (fields: Record<string, string>) => {
+      const inputs = [...inDialog().querySelectorAll('input')];
+      expect(inputs).toHaveLength(Object.keys(fields).length);
+      for (const [index, value] of Object.values(fields).entries()) {
+        const input = inputs[index] as HTMLInputElement;
+        input.value = value;
+        input.dispatchEvent(new Event('input'));
+      }
+      inDialog()
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { cancelable: true }));
+    };
+    await submit({ code: '000000', address: '10.0.0.1:41235' });
+    await sees('Could not pair');
+    await submit({ code: '123 456', address: '10.0.0.1:41235' });
+    await sees('Connected to Acme Wireless');
+    expect(document.querySelectorAll('dialog')).toHaveLength(0);
+
+    // What used to make it two: adb finding it by itself, and an address given by the user.
+    const both = [network.address, found].map((serial) => phone({ serial, ...network.device }));
+    sdk.write({ network, devices: both });
+    await until(() => expect(document.querySelectorAll('[role=option]')).toHaveLength(1));
+
+    await click('Device actions');
+    await click('Disconnect');
+    await sees('It stays hidden here until you connect to it again.');
+    sdk.write({ network, devices: [phone({ serial: found, ...network.device })] });
+    await sees('Acme Wireless, disconnected');
+    expect(document.querySelectorAll('[role=option]')).toHaveLength(0);
+    await click('Use again');
+    await until(() => expect(document.querySelectorAll('[role=option]')).toHaveLength(1));
+  });
+
+  describe('in a project', () => {
+    const PACKAGE = 'com.example.shop';
+    const variant = { name: 'debug', buildType: 'debug', flavors: [], applicationId: PACKAGE };
+    const FILES = {
+      'model.json': JSON.stringify([
+        {
+          ...{ path: ':app', directory: '$ROOT/app', type: 'application', pluginVersion: '9.5.3' },
+          ...{ buildDirectory: '$ROOT/app/build', variants: [variant] },
+        },
+      ]),
+      'assembleDebug/outputs/apk/debug/app-debug.apk': 'apk',
+      'assembleDebug/outputs/apk/debug/output-metadata.json': JSON.stringify({
+        applicationId: PACKAGE,
+        variantName: 'debug',
+        elements: [{ outputFile: 'app-debug.apk', versionCode: 1, versionName: '1.2' }],
+      }),
+    };
+
+    async function openProject(files: Record<string, string>): Promise<void> {
+      const fake = new FakeSdk({ devices: [phone({ packages: { [PACKAGE]: { uid: 10130 } } })] });
+      const path = fake.project('shop', files);
+      localStorage.setItem('macaron.projects', JSON.stringify([path]));
+      await open(fake);
+      await click('Builds');
+      await until(() => control('Build APK'));
+    }
+
+    it('goes on while another page is shown', async () => {
+      await openProject({ ...FILES, 'assembleDebug.wait': '1500' });
+      const asked = () => sdk.gradleCalls().filter(({ task }) => task === ':macaronModel').length;
+      await click('Build APK');
+      await sees('Building debug');
+      await click('Logs');
+      await click('Builds');
+      // The project is there at once, and so is what runs in it.
+      expect(document.querySelector('main [role=status]')?.textContent).toContain('Building debug');
+      expect(() => control('Build APK')).toThrow();
+      await click('Logs');
+      await sees('Built debug');
+      await click('Show');
+      await sees(/Latest builds\s*debug APK/);
+      await sees('Built just now');
+      // Once for the page, and once for the build.
+      expect(asked()).toBe(2);
+
+      // The build is still offered in a new window, and runs without building again.
+      const builds = () => sdk.gradleCalls().filter(({ task }) => task.includes('assemble')).length;
+      expect(builds()).toBe(1);
+      await click('Run', () => document.querySelector('.builds'));
+      await sees(`Launched ${PACKAGE}`);
+      expect(builds()).toBe(1);
+    });
+
+    it('tells about a failure that happened out of sight', async () => {
+      await openProject({
+        ...FILES,
+        'assembleDebug.wait': '500',
+        'assembleDebug.txt': 'e: file:///x/Main.kt:3:5 Unresolved reference: nope\n',
+      });
+      await click('Build APK');
+      await click('Files');
+      await sees('Building debug failed');
+      await click('Show');
+      await sees('Unresolved reference: nope');
+    });
+  });
+
+  describe('the screen', () => {
+    class Decoder {
+      state = 'unconfigured';
+      static works = true;
+      readonly #output: (frame: unknown) => void;
+      readonly #error: (error: Error) => void;
+      constructor({ output, error }: { output: Decoder['decode']; error: (error: Error) => void }) {
+        this.#output = output;
+        this.#error = error;
+      }
+      configure() {
+        this.state = 'configured';
+      }
+      decode(_: unknown) {
+        if (Decoder.works) this.#output({ displayWidth: 288, displayHeight: 624, close() {} });
+        else this.#error(new Error('No.'));
+      }
+      close() {
+        this.state = 'closed';
+      }
+    }
+
+    it('is shown as video, and can be woken up', async () => {
+      Decoder.works = true;
+      vi.stubGlobal('VideoDecoder', Decoder);
+      vi.stubGlobal('EncodedVideoChunk', class {});
+      await open(new FakeSdk({ devices: [phone()] }));
+      await click('Devices');
+      await until(() => expect(document.querySelector('canvas')?.width).toBe(288));
+      expect(document.querySelector('main img')).toBeNull();
+      sdk.write({ devices: [phone({ asleep: true })] });
+      await sees('The screen is off');
+      await click('Wake it up');
+      await until(() =>
+        expect(sdk.calls('adb').some((call) => call.join(' ').includes('KEYCODE_WAKEUP'))).toBe(true),
+      );
+      sdk.write({ devices: [phone()] });
+      await until(() => expect(document.querySelector('canvas')?.width).toBe(288));
+    });
+
+    it('is shown as screenshots where video does not work', async () => {
+      Decoder.works = false;
+      vi.stubGlobal('VideoDecoder', Decoder);
+      vi.stubGlobal('EncodedVideoChunk', class {});
+      await open(new FakeSdk({ devices: [phone()] }));
+      await click('Devices');
+      await until(() =>
+        expect(document.querySelector('main img')?.getAttribute('src')).toMatch(/^data:image/),
+      );
+    });
   });
 
   it('runs commands from the keyboard', async () => {

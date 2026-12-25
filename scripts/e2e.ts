@@ -171,6 +171,10 @@ try {
   assert.equal((await ok('test', ...variant)).tests.failed, 0);
   const connected = await ok('test', '--connected', ...variant, ...target);
   assert.deepEqual([connected.tests.passed, connected.tests.device], [1, device.id]);
+  // The tests leave the app where it was, and it can run again without building.
+  assert.ok((await ok('app', 'info', ran.launch.package, ...target)).app);
+  const again = await ok('run', '--last', ...variant, ...target);
+  assert.deepEqual(again.build.artifacts, ran.build.artifacts);
 
   // The same through the MCP server, as a coding agent would do it.
   const agent = new Client({ name: 'e2e', version: '1.0.0' }, { versionNegotiation: { mode: 'auto' } });

@@ -47,6 +47,7 @@ export type { OperationOptions } from './progress.ts';
 export type { RecordOptions } from './recording.ts';
 export type { RunOptions, RunOutcome } from './run.ts';
 export type { MirrorOptions } from './scrcpy.ts';
+export type { ScreenEvent, ScreenPicture, ScreenState, ScreenStreamOptions } from './screen-stream.ts';
 export {
   type AndroidSdk,
   type InstallPackagesOptions,

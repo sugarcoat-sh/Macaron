@@ -109,9 +109,22 @@ try {
     await sees('Acme Fake Phone');
     await sees('This computer');
   });
-  await step('takes screenshots', async () => {
+  await step('shows the screen', async () => {
     await click('Devices');
-    await retry('see the screen', () => find('//img[starts-with(@src, "data:image/png")]'));
+    // Whether it is video depends on the codecs of this system. Without them, it takes screenshots.
+    const shown = await retry('see the screen', async () => {
+      const kind = await request('POST', `${session}/execute/sync`, {
+        script: `
+          const canvas = document.querySelector('main canvas');
+          const pixels = canvas?.width === 288 && canvas.getContext('2d').getImageData(0, 0, 288, 624).data;
+          if (pixels && pixels.some((value, index) => index % 4 !== 3 && value !== 0)) return 'video';
+          return document.querySelector('main img[src^="data:image/png"]') ? 'screenshots' : null;`,
+        args: [],
+      });
+      if (!kind) throw new Error('Nothing is shown.');
+      return kind;
+    });
+    console.log(`   as ${shown}`);
   });
   await step('uninstalls after a confirmation', async () => {
     await click('Applications');

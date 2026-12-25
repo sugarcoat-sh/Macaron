@@ -36,7 +36,7 @@ export function cancelTask(id: number): void {
 
 type Message = string | Omit<Notice, 'id' | 'kind'>;
 
-export interface PerformOptions<T> extends Pick<CallOptions, 'device'> {
+export interface PerformOptions<T> extends Pick<CallOptions, 'device' | 'onPrompt'> {
   /** Shown while it runs, such as "Installing demo.apk". */
   title: string;
   /** Shown once it is done. Without it, the change on the screen has to be enough. */
@@ -54,7 +54,7 @@ export interface PerformOptions<T> extends Pick<CallOptions, 'device'> {
 
 /** Runs something as a task. Resolves to undefined if it failed, was cancelled, or was not confirmed. */
 export async function track<T>(
-  { title, done, onError, onStart, complete, open = false }: PerformOptions<T>,
+  { title, done, onError, onStart, onPrompt, complete, open = false }: PerformOptions<T>,
   work: (options: CallOptions) => Promise<T>,
 ): Promise<T | undefined> {
   const id = ++count;
@@ -66,7 +66,7 @@ export async function track<T>(
   try {
     const result = await work({
       signal,
-      onPrompt: complete ? undefined : (prompt) => ask(prompt, signal),
+      onPrompt: complete ? undefined : (onPrompt ?? ((prompt) => ask(prompt, signal))),
       onProgress: (progress) => {
         const task = running.get(id);
         if (task) task.progress = progress;

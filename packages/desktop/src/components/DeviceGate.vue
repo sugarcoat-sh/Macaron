@@ -7,7 +7,7 @@ import EmptyState from './EmptyState.vue';
 import ErrorState from './ErrorState.vue';
 
 /** Shows its content for the current device once that can be used, and starts afresh when another one is chosen. */
-defineSlots<{ default(props: { device: Device }): unknown }>();
+defineSlots<{ default(props: { device: Device; key?: string }): unknown }>();
 
 const HELP: Partial<Record<Device['status'], string>> = {
   booting: 'Android is still starting.',
@@ -30,7 +30,8 @@ const HELP: Partial<Record<Device['status'], string>> = {
     <button type="button" class="primary" @click="go('emulators')">Emulators</button>
     <button type="button" @click="go('devices')">Connect over Wi-Fi</button>
   </EmptyState>
-  <template v-else-if="currentDevice.status === 'ready'" :key="currentDevice.id"><slot :device="currentDevice" /></template>
+  <!-- The key has to be on the slot. Vue ignores it on a template around it. -->
+  <slot v-else-if="currentDevice.status === 'ready'" :key="currentDevice.id" :device="currentDevice" />
   <EmptyState
     v-else
     :icon="Smartphone"

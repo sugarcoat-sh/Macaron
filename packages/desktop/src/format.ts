@@ -21,6 +21,16 @@ export function formatDate(iso: string): string {
     : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 }
 
+/** How long ago something was, for as long as that says more than the date. */
+export function formatAgo(iso: string, now = Date.now()): string {
+  const minutes = Math.floor((now - new Date(iso).getTime()) / 60_000);
+  if (minutes < 1) return 'just now';
+  const relative = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  if (minutes < 60) return relative.format(-minutes, 'minute');
+  if (minutes < 24 * 60) return relative.format(-Math.floor(minutes / 60), 'hour');
+  return formatDate(iso);
+}
+
 /** Time of day with milliseconds, as in logcat. */
 export function formatTime(iso: string): string {
   const date = new Date(iso);

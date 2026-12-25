@@ -2,16 +2,24 @@
 import { Camera, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ActionMenu, { type MenuItem } from '../components/ActionMenu.vue';
-import AppModal from '../components/AppModal.vue';
 import DeviceGate from '../components/DeviceGate.vue';
 import DeviceScreen from '../components/DeviceScreen.vue';
 import PageLayout from '../components/PageLayout.vue';
 import QueryState from '../components/QueryState.vue';
 import StatusBadge from '../components/StatusBadge.vue';
+import WirelessDialog from '../components/WirelessDialog.vue';
 import { formatBytes } from '../format.ts';
 import { recordScreen, saveScreenshot } from '../state/actions.ts';
 import { call } from '../state/backend.ts';
-import { currentDevice, type Device, devices, followDevices, selectDevice } from '../state/devices.ts';
+import {
+  currentDevice,
+  type Device,
+  devices,
+  disconnectDevice,
+  followDevices,
+  selectDevice,
+  showDevice,
+} from '../state/devices.ts';
 import { askText } from '../state/dialogs.ts';
 import { viewTarget } from '../state/navigation.ts';
 import { useQuery } from '../state/query.ts';
@@ -28,30 +36,6 @@ const { data, error, reload } = useQuery(
 );
 
 const connecting = ref(viewTarget.value === 'connect');
-const address = ref('');
-const pairing = ref(false);
-const pairingAddress = ref('');
-
-async function connect(): Promise<void> {
-  // The code that the device shows is asked for by the backend.
-  if (pairing.value) {
-    const paired = await perform(
-      'device.pair',
-      { address: pairingAddress.value.trim() },
-      { title: `Pairing ${pairingAddress.value}`, done: 'Paired' },
-    );
-    if (!paired) return;
-    pairing.value = false;
-  }
-  const result = await perform(
-    'device.connect',
-    { address: address.value.trim() },
-    { title: `Connecting to ${address.value}` },
-  );
-  if (!result) return;
-  selectDevice(result.device.id);
-  connecting.value = false;
-}
 
 async function rename(device: Device): Promise<void> {
   const alias = await askText(`New name for ${device.name}`, 'test-phone');
@@ -102,7 +86,7 @@ const actions = computed<MenuItem[]>(() => {
       ? [
           {
             label: 'Disconnect',
-            run: () => void perform('device.disconnect', { address: device.id }, { title: 'Disconnecting' }),
+            run: () => void disconnectDevice(device),
           },
         ]
       : []),
@@ -132,6 +116,10 @@ const actions = computed<MenuItem[]>(() => {
             </button>
           </li>
         </ul>
+        <p v-for="device of devices.hidden" :key="device.id" class="row muted hidden">
+          <span class="spread ellipsis">{{ device.name }}, disconnected</span>
+          <button type="button" class="plain" @click="showDevice(device), selectDevice(device.id)">Use again</button>
+        </p>
         <DeviceGate>
           <QueryState v-slot="{ data: info }" :data="data" :error="error" @retry="reload">
             <dl class="facts">
@@ -164,25 +152,7 @@ const actions = computed<MenuItem[]>(() => {
       <DeviceScreen v-if="currentDevice?.status === 'ready'" :key="currentDevice.id" :device="currentDevice.id" />
     </div>
 
-    <AppModal v-if="connecting" title="Connect over Wi-Fi" @close="connecting = false" @submit="connect">
-      <p class="muted">
-        On the device, turn on “Wireless debugging” in the developer options. Its page shows the address. Both have to be in the same network.
-      </p>
-      <label class="field">
-        <span>Address</span>
-        <input v-model="address" class="mono" placeholder="192.168.1.20:37099" required autofocus />
-      </label>
-      <label class="check"><input v-model="pairing" type="checkbox" />This computer is not paired with it yet</label>
-      <label v-if="pairing" class="field">
-        <span>Address for pairing</span>
-        <input v-model="pairingAddress" class="mono" placeholder="192.168.1.20:41231" required />
-        <small>Choose “Pair device with pairing code” there. The address differs from the one above.</small>
-      </label>
-      <template #footer>
-        <button type="button" @click="connecting = false">Cancel</button>
-        <button type="submit" class="primary">{{ pairing ? 'Pair and connect' : 'Connect' }}</button>
-      </template>
-    </AppModal>
+    <WirelessDialog v-if="connecting" @close="connecting = false" />
   </PageLayout>
 </template>
 
@@ -190,6 +160,7 @@ const actions = computed<MenuItem[]>(() => {
 .columns {
   display: grid;
   flex: 1;
+  grid-template-rows: minmax(0, 1fr);
   grid-template-columns: minmax(230px, 340px) minmax(0, 1fr);
   gap: 28px;
   min-height: 0;
@@ -205,6 +176,10 @@ const actions = computed<MenuItem[]>(() => {
   width: 100%;
   min-height: 34px;
   text-align: left;
+}
+
+.hidden {
+  padding-left: 11px;
 }
 
 [aria-selected="true"] {

@@ -30,6 +30,12 @@ function connectionOf(serial: string, emulator: boolean): DeviceSummary['connect
   return /:\d+$/.test(serial) || serial.includes('_adb-tls-connect') ? 'wifi' : 'usb';
 }
 
+/** Devices found on the network are named after their serial number: `adb-R5CT10ABCDE-x1y2z3._adb-tls-connect._tcp`. */
+const DISCOVERED = /^adb-(.+)-\w+(?: \(\d+\))?\._adb-tls-connect\b/;
+
+/** Whether ADB found it on the network by itself, which it does with every paired device, again and again. */
+export const isDiscovered = (id: string) => DISCOVERED.test(id);
+
 function meaningful(value: string | undefined): string | null {
   return value === undefined || value === '' || value === 'unknown' ? null : value;
 }
@@ -86,12 +92,18 @@ export async function describeDevice(
     manufacturer && model && !model.toLowerCase().startsWith(manufacturer.toLowerCase())
       ? `${manufacturer} ${model}`
       : model;
+  const connection = connectionOf(entry.serial, emulator);
+  const serial =
+    meaningful(properties.get('ro.serialno')) ??
+    DISCOVERED.exec(entry.serial)?.[1] ??
+    (connection === 'usb' ? entry.serial : null);
   return {
     id: entry.serial,
+    serial: emulator ? null : serial,
     name: alias ?? avd ?? product ?? entry.serial,
     alias,
     kind: emulator ? 'emulator' : 'physical',
-    connection: connectionOf(entry.serial, emulator),
+    connection,
     status,
     avd,
     manufacturer,

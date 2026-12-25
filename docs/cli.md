@@ -189,6 +189,7 @@ macaron run [gradle-option...] [options]
 | `--module <path>` | Gradle module, such as :app. Needed when there are several apps. |
 | `--emulator <name>` | Run on this emulator, starting it if needed. |
 | `--acceleration <auto\|off>` | "off" starts the emulator with software emulation, which is very slow. Default: `auto`. |
+| `--last` | Use the last build instead of building again. It lacks what was changed since. |
 | `--logs` | Follow the logs of the app after launching it. |
 | `--project <path>` | Project directory. Default: the project around or below the current directory. |
 | `--device <device>` | Device to use: alias, id, emulator name or model. |
@@ -198,6 +199,9 @@ Errors: `PROJECT_NOT_FOUND`, `PROJECT_AMBIGUOUS`, `GRADLE_NOT_FOUND`, `JAVA_NOT_
 ```bash
 # Build and run the debug variant
 macaron run
+
+# Install and launch the last build again
+macaron run --last
 
 # Run on an emulator and follow the logs
 macaron run --emulator pixel-9 --logs
@@ -243,7 +247,7 @@ macaron build --variant freeDebug -- --offline
 
 Run the tests of an app or library.
 
-Runs unit tests on this computer, or with --connected instrumented tests on a device. Failed tests are listed in the error, with their stack traces in its details.
+Runs unit tests on this computer, or with --connected instrumented tests on a device, where the app stays installed. Failed tests are listed in the error, with their stack traces in its details.
 
 ```text
 macaron test [gradle-option...] [options]
@@ -518,6 +522,27 @@ macaron project info
 
 # List variants for a script
 macaron project info --project apps/mobile --json
+```
+
+### macaron project builds
+
+List the last build of each variant.
+
+Those that Macaron made, as far as their files are still there. The next build of a variant replaces them, and "macaron clean" deletes them. Whether the sources have changed since is not checked. Does not run Gradle.
+
+```text
+macaron project builds [options]
+```
+
+| Argument | Description |
+| --- | --- |
+| `--project <path>` | Project directory. Default: the project around or below the current directory. |
+
+Errors: `PROJECT_NOT_FOUND`, `PROJECT_AMBIGUOUS`.
+
+```bash
+# See what can be installed right away
+macaron project builds
 ```
 
 ## publish
@@ -979,7 +1004,7 @@ macaron device disconnect 192.168.1.20:37099
 
 Pair with a device for wireless debugging.
 
-On the device, open Developer options > Wireless debugging > Pair device with pairing code. Scripts can provide the code in MACARON_PAIRING_CODE, which keeps it out of the shell history.
+On the device, open Developer options > Wireless debugging > Pair device with pairing code. Connects to it as well if it can be found on the network. Scripts can provide the code in MACARON_PAIRING_CODE, which keeps it out of the shell history.
 
 ```text
 macaron device pair <address> [options]

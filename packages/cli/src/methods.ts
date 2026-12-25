@@ -33,6 +33,51 @@ const screenImage = defineCommand({
   },
 });
 
+const screenEventSchema = z.object({
+  type: z.enum(['screen', 'picture']),
+  screen: z
+    .object({
+      on: z.boolean().describe('Nothing is sent while it is off.'),
+      width: z.number().describe('In the pixels that taps use.'),
+      height: z.number(),
+    })
+    .optional()
+    .describe('Set when type is screen. Comes first, and whenever it changes.'),
+  picture: z
+    .object({
+      data: z.string().describe('H.264 in Annex B format, as base64.'),
+      key: z.boolean().describe('Can be shown without the ones before it.'),
+      codec: z.string().nullable().describe('Such as avc1.42c02a. Set for key pictures.'),
+    })
+    .optional()
+    .describe('Set when type is picture.'),
+});
+
+const screenStream = defineCommand({
+  path: ['screen', 'stream'],
+  summary: 'Show the screen live, as video.',
+  input: z.object({
+    size: z.number().int().min(100).optional().describe('Pixels along the shorter side. Default: 720.'),
+  }),
+  output: screenEventSchema,
+  event: screenEventSchema,
+  usesDevice: true,
+  errors: [...DEVICE_ERRORS, 'SCREEN_CAPTURE_FAILED'],
+  examples: [{ command: 'macaron screen mirror', description: 'The same for the command line' }],
+  stream: async function* (context, { size }) {
+    const { screen } = await context.device();
+    for await (const event of screen.stream({ size, signal: context.signal })) {
+      if (event.type === 'screen') {
+        const { on, width, height } = event;
+        yield { type: 'screen' as const, screen: { on, width, height } };
+      } else {
+        const { data, key, codec } = event;
+        yield { type: 'picture' as const, picture: { data: data.toString('base64'), key, codec } };
+      }
+    }
+  },
+});
+
 /**
  * What clients of `macaron rpc` can call. This is a list, rather than every command, as the desktop app shows content that
  * comes from devices. Should that ever get to run code there, a shell or arbitrary tools must not be one call away.
@@ -102,12 +147,14 @@ export const METHODS = {
   'network.list': network.networkList,
   'network.remove': network.networkRemove,
   'network.reverse': network.networkReverse,
+  'project.builds': project.projectBuilds,
   'project.info': project.projectInfo,
   run: project.run,
   'screen.capture': debug.screenCapture,
   'screen.image': screenImage,
   'screen.mirror': debug.screenMirror,
   'screen.record': debug.screenRecord,
+  'screen.stream': screenStream,
   'sdk.info': environment.sdkInfo,
   'sdk.install': environment.sdkInstall,
   'sdk.list': environment.sdkList,

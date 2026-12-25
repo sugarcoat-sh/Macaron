@@ -3,7 +3,7 @@ import type { Devices } from './devices.ts';
 import type { Emulators } from './emulators.ts';
 import { MacaronError } from './errors.ts';
 import { type BuildOptions, chooseArtifact, type Project } from './gradle.ts';
-import type { AppLaunch, BuildResult } from './models.ts';
+import type { AppLaunch, BuildResult, SavedBuild } from './models.ts';
 
 export interface RunOptions extends Omit<BuildOptions, 'format'> {
   /** A device, or a reference to one. Without it, the only one connected is used, or an emulator started. */
@@ -14,11 +14,13 @@ export interface RunOptions extends Omit<BuildOptions, 'format'> {
   bootTimeout?: number;
   /** `off` uses software emulation for an emulator that has to be started. */
   acceleration?: 'auto' | 'off';
+  /** Use the last build instead of building again. Changes to the sources since then are not in it. */
+  last?: boolean;
 }
 
 export interface RunOutcome {
   device: Device;
-  build: BuildResult;
+  build: SavedBuild & Partial<BuildResult>;
   launch: AppLaunch;
 }
 
@@ -66,9 +68,10 @@ export async function runProject(
 ): Promise<RunOutcome> {
   const { signal, onProgress } = options;
   // A wrong variant should be reported before anything is started.
-  await project.select(options, options);
+  const last = options.last ? await project.lastBuild(options) : undefined;
+  if (!last) await project.select(options, options);
   const device = await target(dependencies, options);
-  const build = await project.build({ ...options, format: 'apk' });
+  const build = last ?? (await project.build({ ...options, format: 'apk' }));
   if (device.status !== 'ready') {
     await device.waitUntilReady({ signal, onProgress, timeout: options.bootTimeout });
   }

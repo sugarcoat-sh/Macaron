@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { baseName, formatBytes, formatDuration } from '../../src/format.ts';
+import { baseName, formatAgo, formatBytes, formatDuration } from '../../src/format.ts';
 
 it('formats sizes', () => {
   expect([0, 1, 1023, 1024, 1536, 200 * 1024, 5 * 1024 ** 3].map(formatBytes)).toEqual([
@@ -19,4 +19,16 @@ it('formats durations', () => {
 
 it('takes names from paths of any platform', () => {
   expect(['/a/b.apk', 'C:\\a\\b.apk', '/a/b/', 'b'].map(baseName)).toEqual(['b.apk', 'b.apk', 'b', 'b']);
+});
+
+it('tells how long ago something was', () => {
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  const ago = (time: string) => formatAgo(`2026-12-${time}:00Z`, now);
+  expect(['25T12:00', '25T11:59', '25T11:15', '25T07:30'].map(ago)).toEqual([
+    'just now',
+    '1 minute ago',
+    '45 minutes ago',
+    '4 hours ago',
+  ]);
+  expect(ago('20T12:00')).toContain('2026');
 });

@@ -25,7 +25,7 @@ import { type Streams, Terminal } from './terminal.ts';
 import { VERSION } from './version.ts';
 
 /** Events are sent in groups this often, as a busy log has thousands per second. */
-const EVENT_INTERVAL_MS = 40;
+const EVENT_INTERVAL_MS = 30;
 const PROGRESS_INTERVAL_MS = 100;
 
 class ProtocolError extends Error {
@@ -277,8 +277,10 @@ export class RpcSession {
     let events: unknown[] = [];
     let timer: NodeJS.Timeout | undefined;
     let full: Promise<void> | undefined;
+    let last = Number.NEGATIVE_INFINITY;
     const flush = () => {
       timer = undefined;
+      last = performance.now();
       if (events.length === 0) return;
       const accepted = this.#send({ method: 'events', params: { id, events } });
       events = [];
@@ -294,7 +296,8 @@ export class RpcSession {
     try {
       for await (const event of source) {
         events.push(event);
-        timer ??= setTimeout(flush, EVENT_INTERVAL_MS);
+        // One that comes after a pause goes out at once.
+        timer ??= setTimeout(flush, Math.max(0, last + EVENT_INTERVAL_MS - performance.now()));
         if (full) await full;
       }
     } finally {

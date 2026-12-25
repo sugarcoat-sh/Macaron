@@ -14,7 +14,6 @@
 
 **A Homebrew tap**, so that `brew install` works.
 
-**Later.** Showing the video of scrcpy inside the desktop app, which opens it in a window of its own for now.
 
 ## What has been tested
 
@@ -33,7 +32,7 @@ With real tools, on Linux x64 (Debian 12), using platform-tools 37.0.3, emulator
 - Installing `.aab` and `.apks` files with bundletool 1.18.3.
 - Following logs across an app restart, and watching devices.
 - Finding and tapping elements on the screen.
-- The desktop app: every page, tapping on the screen, both themes.
+- The desktop app: every page, tapping on the screen, both themes. Its live video, including turning the device, and its screen off and on.
 - The MCP server with the official client, on both generations of the protocol, building and using an app.
 - The prompts, and tab completion in bash, zsh and fish, through a pseudo-terminal.
 - Signing keys in JKS and PKCS12 keystores, with passwords in GNOME Keyring, and without any credential store.

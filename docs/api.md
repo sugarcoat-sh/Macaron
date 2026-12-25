@@ -1,6 +1,6 @@
 # API
 
-Install `@sugarcoat.sh/macaron` (not published yet) and create a `Macaron`. Nothing is looked up or started until needed.
+Install `@sugarcoat.sh/macaron` and create a `Macaron`. Nothing is looked up or started until needed.
 
 ```ts
 import { Macaron, MacaronError } from '@sugarcoat.sh/macaron';
@@ -24,7 +24,7 @@ const macaron = new Macaron({
 | `macaron.play` | `status`, `publish`, `promote`, `rollout` |
 | `macaron.artifacts` | `read`: which app an APK or App Bundle is |
 | `macaron.config` | `get`, `inspect`, `set` |
-| `macaron.project()` | Finds a project, with `info`, `build`, `test` and `clean` |
+| `macaron.project()` | Finds a project, with `info`, `build`, `builds`, `lastBuild`, `test` and `clean` |
 | `macaron.run()` | Builds an app, installs and launches it |
 | `macaron.setup()`, `planSetup()` | Installs what is missing, or lists it |
 | `macaron.doctor()` | Checks the environment |
@@ -48,6 +48,7 @@ await device.apps.info('com.example.app');
 const { entries } = await device.logs.list({ app: 'com.example.app', since: 60_000, limit: 100 });
 const { data, width, height } = await device.screen.screenshot(); // PNG as a Buffer
 await device.screen.record('login.mp4', { duration: 20_000 }); // or pass an AbortSignal as `until`
+for await (const event of device.screen.stream({ signal })) {} // live H.264 video, one picture at a time
 
 await device.input.tap(540, 1200);
 await device.input.text('hello world');

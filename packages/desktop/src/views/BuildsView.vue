@@ -1,26 +1,15 @@
 <script setup lang="ts">
-import { FolderPlus, Hammer } from '@lucide/vue';
-import { ref } from 'vue';
+import { FolderPlus, Hammer, LoaderCircle } from '@lucide/vue';
 import EmptyState from '../components/EmptyState.vue';
 import PageLayout from '../components/PageLayout.vue';
 import ProjectPanel from '../components/ProjectPanel.vue';
 import { baseName } from '../format.ts';
 import { pickDirectory } from '../native.ts';
-import { isStringList, stored } from '../state/storage.ts';
-
-const projects = stored<string[]>('projects', [], isStringList);
-const selected = ref(projects.value[0]);
+import { addProject, forgetProject, projectState, projects, selectedProject } from '../state/projects.ts';
 
 async function add(): Promise<void> {
   const path = await pickDirectory('Choose an Android project');
-  if (!path) return;
-  if (!projects.value.includes(path)) projects.value = [path, ...projects.value];
-  selected.value = path;
-}
-
-function forget(path: string): void {
-  projects.value = projects.value.filter((entry) => entry !== path);
-  selected.value = projects.value[0];
+  if (path) addProject(path);
 }
 </script>
 
@@ -30,7 +19,7 @@ function forget(path: string): void {
       <button type="button" @click="add"><FolderPlus :size="15" />Add project…</button>
     </template>
     <EmptyState
-      v-if="!selected"
+      v-if="!selectedProject"
       :icon="Hammer"
       title="No projects yet"
       text="Native Android projects work, and so do Capacitor, Cordova, React Native and Flutter ones."
@@ -46,13 +35,13 @@ function forget(path: string): void {
           class="plain"
           role="tab"
           :title="path"
-          :aria-selected="path === selected"
-          @click="selected = path"
+          :aria-selected="path === selectedProject"
+          @click="selectedProject = path"
         >
-          {{ baseName(path) }}
+          {{ baseName(path) }}<LoaderCircle v-if="projectState(path).task !== undefined" :size="13" class="spin" />
         </button>
       </div>
-      <ProjectPanel :key="selected" :path="selected" @forget="forget(selected)" />
+      <ProjectPanel :key="selectedProject" :path="selectedProject" @forget="forgetProject(selectedProject)" />
     </template>
   </PageLayout>
 </template>

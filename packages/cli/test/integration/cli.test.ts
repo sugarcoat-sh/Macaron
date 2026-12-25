@@ -120,8 +120,48 @@ suite('devices', () => {
     );
   });
 
+  const WIRELESS = {
+    name: 'adb-R5CT-x1y2z3',
+    address: '10.0.0.1:37099',
+    device: { props: { 'ro.serialno': 'R5CT' } },
+  };
+  const FOUND = `${WIRELESS.name}._adb-tls-connect._tcp`;
+
+  it('connects to a device it paired with, once', async () => {
+    const pair = async (discovered: boolean) => {
+      const sdk = new FakeSdk({ network: { ...WIRELESS, discovered } });
+      const paired = await sdk.run(['device', 'pair', '10.0.0.1:41235', '--json'], {
+        MACARON_PAIRING_CODE: '123456',
+      });
+      return { sdk, paired: paired.json };
+    };
+    // Either adb does so by itself, or it knows the address.
+    const [found, known] = await Promise.all([pair(true), pair(false)]);
+    expect(found.paired).toMatchObject({ device: { id: FOUND, serial: 'R5CT', status: 'ready' } });
+    expect(known.paired).toMatchObject({ device: { id: WIRELESS.address, serial: 'R5CT' } });
+
+    // Connecting by address as well does not make it two.
+    const { sdk } = found;
+    const again = await sdk.run(['device', 'connect', WIRELESS.address, '--json']);
+    expect(again.json).toMatchObject({ device: { id: FOUND } });
+    expect(sdk.read().devices.map(({ serial }) => serial)).toEqual([FOUND]);
+  });
+
+  it('takes two connections to a device for one, and ends both', async () => {
+    const both = [WIRELESS.address, FOUND].map((serial) => phone({ serial, ...WIRELESS.device }));
+    const sdk = new FakeSdk({ devices: both, network: WIRELESS });
+    expect((await sdk.run(['device', 'list', '--json'])).json).toMatchObject({ devices: [{ id: FOUND }] });
+    // Without --device, there is no doubt about which one is meant. Both names work.
+    expect((await sdk.run(['app', 'list', '--json'])).json).toMatchObject({ success: true });
+    const other = await sdk.run(['app', 'launch', APP, '--device', WIRELESS.address, '--json']);
+    expect(other.json).toMatchObject({ device: WIRELESS.address });
+    const ended = await sdk.run(['device', 'disconnect', FOUND, '--json']);
+    expect(ended.json).toMatchObject({ reconnects: true });
+    expect(sdk.read().devices).toEqual([]);
+  });
+
   it('sends the pairing code over stdin and never shows it', async () => {
-    const sdk = new FakeSdk();
+    const sdk = new FakeSdk({ network: { ...WIRELESS, discovered: true } });
     const good = await sdk.run(['device', 'pair', '10.0.0.1:5555', '--json'], {
       MACARON_PAIRING_CODE: '123456',
     });

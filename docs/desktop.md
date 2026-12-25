@@ -7,7 +7,7 @@ same configuration, so an alias or a key made in one is there in the other. Neit
 
 | | |
 | --- | --- |
-| Current device | At the top left. Applications, logs, files and ports are those of this device |
+| Current device | At the top left, and on the pages it matters for. Applications, logs, files and ports are those of this device |
 | Search or run | `Ctrl K`, or `⌘K` on macOS. Starts emulators, launches apps, switches devices, goes anywhere |
 | Pages | `Ctrl 1` to `Ctrl 9`. `Ctrl ,` opens the settings, and `Ctrl F` goes to the search field of a page |
 | Dropping files | Installs `.apk`, `.aab` and `.apks` files. On the Files page it copies them to the folder shown, and on the Signing page it checks their signature |
@@ -15,20 +15,23 @@ same configuration, so an alias or a key made in one is there in the other. Neit
 What takes longer appears at the bottom left, with its progress and a button to cancel it. Closing the window cancels it as well. An
 emulator that has started keeps running.
 
-- **Devices** shows the screen of the device. Click to tap, drag to swipe, and hold for a long press. It is made of screenshots, a few per
-  second, so it is for looking and trying rather than for watching videos.
+- **Devices** shows the screen of the device. Click to tap, drag to swipe, and hold for a long press. It is live video
+  from the recorder that is part of Android. Where that or the web view cannot do it, it is made of screenshots, which takes most phones a
+  second or more for each.
   The menu next to it records a video, and opens the device in [scrcpy](https://github.com/Genymobile/scrcpy), which is as fast as the
   device itself, if that is installed.
+  A phone that was disconnected stays hidden, even though ADB keeps connecting to paired ones, until you choose **Use again**.
 - **Logs** keeps the last 50,000 entries. In the search field, `tag:Name` looks at the tag, and `-word` leaves out entries. Choosing an app
   follows it across restarts.
-- **Builds** remembers the projects you add. Compile errors and failed tests are listed, and the complete output of Gradle is a click away.
+- **Builds** remembers the projects you add. What runs there goes on while you look at other pages. The last build of each variant is
+  offered for as long as its files are there, and can be run again without building. Compile errors and failed tests are listed, and the complete output of Gradle is a click away.
 - **Signing** asks for passwords when they are needed. They go straight to the backend, and are not kept in the window.
 
 Anything that deletes something first tells what it is about to do.
 
 ## Building it
 
-There is no [release](getting-started.md) yet. Building it takes Node.js 24, [Rust](https://rustup.rs) and, depending on the system:
+[Releases](getting-started.md) have it ready to install. Building it takes Node.js 24, [Rust](https://rustup.rs) and, depending on the system:
 
 - **Linux**: WebKitGTK 4.1. On Debian and Ubuntu:
   `sudo apt install libwebkit2gtk-4.1-dev build-essential libssl-dev librsvg2-dev libayatana-appindicator3-dev`

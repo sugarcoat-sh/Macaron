@@ -1,23 +1,32 @@
 <script setup lang="ts">
 import { FlaskConical, Hammer, Play } from '@lucide/vue';
-import type { MethodInput, MethodResult, RpcCallError } from '@sugarcoat.sh/macaron/rpc';
-import { computed, ref, shallowRef, watch } from 'vue';
-import { baseName, formatBytes, formatDuration } from '../format.ts';
+import { computed, watch } from 'vue';
+import { baseName, formatAgo, formatBytes, formatDuration } from '../format.ts';
 import { INSTALLABLE, installApps, showFile } from '../state/actions.ts';
-import { call } from '../state/backend.ts';
+import { backend } from '../state/backend.ts';
 import { currentDevice } from '../state/devices.ts';
 import { go } from '../state/navigation.ts';
-import { useQuery } from '../state/query.ts';
-import { cancelTask, type PerformOptions, perform, tasks } from '../state/tasks.ts';
+import { type Build, loadBuilds, loadProject, projectState, runInProject } from '../state/projects.ts';
+import { cancelTask, tasks } from '../state/tasks.ts';
 import ActionMenu from './ActionMenu.vue';
+import DeviceSelect from './DeviceSelect.vue';
 import QueryState from './QueryState.vue';
 
 const props = defineProps<{ path: string }>();
 const emit = defineEmits<{ forget: [] }>();
 const project = props.path;
+const state = projectState(project);
 
-const { data, error, reload } = useQuery(
-  async (signal) => (await call('project.info', { project }, { signal })).project,
+const reload = () => Promise.all([loadProject(state), loadBuilds(state)]);
+// What is known already is shown at once. Gradle takes its time, and seldom has anything new to say.
+watch(
+  () => backend.state,
+  (value) => {
+    if (value !== 'ready') return;
+    void loadBuilds(state);
+    if (!state.info) void loadProject(state);
+  },
+  { immediate: true },
 );
 
 const KINDS = {
@@ -27,25 +36,27 @@ const KINDS = {
   'react-native': 'React Native',
   flutter: 'Flutter',
 };
-const apps = computed(() => data.value?.modules.filter(({ type }) => type === 'application') ?? []);
-const modulePath = ref('');
-const variant = ref('');
-const variants = computed(() => apps.value.find(({ path }) => path === modulePath.value)?.variants ?? []);
+const apps = computed(() => state.info?.modules.filter(({ type }) => type === 'application') ?? []);
+const variants = computed(() => apps.value.find(({ path }) => path === state.module)?.variants ?? []);
 
-watch(apps, ([first]) => {
-  if (!modulePath.value && first) modulePath.value = first.path;
-});
-watch(variants, (names) => {
-  if (!names.some(({ name }) => name === variant.value))
-    variant.value = (names.find(({ buildType }) => buildType === 'debug') ?? names[0])?.name ?? '';
-});
+watch(
+  apps,
+  ([first]) => {
+    if (first && !apps.value.some(({ path }) => path === state.module)) state.module = first.path;
+  },
+  { immediate: true },
+);
+watch(
+  variants,
+  (names) => {
+    if (names.length > 0 && !names.some(({ name }) => name === state.variant))
+      state.variant = (names.find(({ buildType }) => buildType === 'debug') ?? names[0])?.name ?? '';
+  },
+  { immediate: true },
+);
 
-/** What happened last. Only one thing runs at a time, as Gradle locks the project. */
-const task = ref<number>();
-const progress = computed(() => (task.value === undefined ? undefined : tasks.get(task.value)));
-const built = shallowRef<MethodResult<'build'>['build']>();
-const tested = shallowRef<MethodResult<'test'>['tests']>();
-const failure = shallowRef<Partial<RpcCallError>>();
+const progress = computed(() => (state.task === undefined ? undefined : tasks.get(state.task)));
+const busy = computed(() => state.task !== undefined);
 
 interface Problem {
   file: string;
@@ -60,57 +71,55 @@ interface TestFailure {
 }
 const details = computed(
   () =>
-    failure.value?.details as
+    state.failure?.details as
       | { problems?: Problem[]; failures?: TestFailure[]; logFile?: string }
       | undefined,
 );
 
-async function start<M extends 'build' | 'run' | 'test' | 'clean'>(
-  method: M,
-  input: MethodInput<M>,
-  options: PerformOptions<MethodResult<M>>,
-): Promise<MethodResult<M> | undefined> {
-  built.value = undefined;
-  tested.value = undefined;
-  failure.value = undefined;
-  const result = await perform(method, input, {
-    ...options,
-    onStart: (id) => {
-      task.value = id;
-    },
-    onError: (reason) => {
-      failure.value = reason as RpcCallError;
-    },
-  });
-  task.value = undefined;
-  return result;
-}
-
-const selection = () => ({ project, module: modulePath.value, variant: variant.value });
+const selection = () => ({ module: state.module, variant: state.variant });
 const device = () => (currentDevice.value?.status === 'ready' ? currentDevice.value.id : undefined);
 
-async function run(): Promise<void> {
-  const result = await start('run', selection(), {
-    device: device(),
-    title: `Running ${variant.value}`,
-    done: ({ launch, device: { name } }) => ({
-      text: `Launched ${launch.package} on ${name}`,
-      action: { label: 'Logs', run: () => go('logs', launch.package) },
-    }),
-  });
-  built.value = result?.build;
+/** Builds first, unless there is a build to use. */
+async function run(build?: Build): Promise<void> {
+  const { module, variant } = build ?? selection();
+  await runInProject(
+    state,
+    'run',
+    { module, variant, last: build !== undefined },
+    {
+      device: device(),
+      title: `Running ${variant}`,
+      done: ({ launch, device: { name } }) => ({
+        text: `Launched ${launch.package} on ${name}`,
+        action: { label: 'Logs', run: () => go('logs', launch.package) },
+      }),
+    },
+  );
 }
 
-async function build(format: 'apk' | 'aab'): Promise<void> {
-  built.value = (
-    await start('build', { ...selection(), format }, { title: `Building ${variant.value}` })
-  )?.build;
-}
+const build = (format: 'apk' | 'aab') =>
+  runInProject(
+    state,
+    'build',
+    { ...selection(), format },
+    { title: `Building ${state.variant}`, away: ({ build: { variant } }) => `Built ${variant}` },
+  );
 
 async function test(connected: boolean): Promise<void> {
-  const options = { device: connected ? device() : undefined, title: `Testing ${variant.value}` };
-  tested.value = (await start('test', { ...selection(), connected }, options))?.tests;
+  const result = await runInProject(
+    state,
+    'test',
+    { ...selection(), connected },
+    {
+      device: connected ? device() : undefined,
+      title: `Testing ${state.variant}`,
+      away: ({ tests }) => `${tests.passed} of ${tests.total} tests passed`,
+    },
+  );
+  state.tested = result?.tests;
 }
+
+const FORMATS = { apk: 'APK', aab: 'App Bundle' };
 </script>
 
 <template>
@@ -123,54 +132,67 @@ async function test(connected: boolean): Promise<void> {
       <ActionMenu
         label="Project actions"
         :items="[
-          { label: 'Reload', run: reload },
+          { label: 'Reload', run: () => void reload(), disabled: state.loading },
           { label: 'Show files', run: () => showFile(project) },
           {
             label: 'Clean',
-            disabled: progress !== undefined,
-            run: () => void start('clean', { project }, { title: 'Cleaning', done: 'Removed what was built' }),
+            disabled: busy,
+            run: () => void runInProject(state, 'clean', {}, { title: 'Cleaning', done: 'Removed what was built' }),
           },
           { label: 'Remove from this list', run: () => emit('forget') },
         ]"
       />
     </div>
-    <QueryState v-slot="{ data: info }" :data="data" :error="error" label="Asking Gradle about the project…" @retry="reload">
+    <QueryState v-slot="{ data: info }" :data="state.info" :error="state.error" label="Asking Gradle about the project…" @retry="loadProject(state)">
       <p class="muted">{{ KINDS[info.kind] }}, Gradle {{ info.gradleVersion }}</p>
       <p v-if="apps.length === 0">This project has no app, only libraries.</p>
       <div v-else class="panel controls">
         <label v-if="apps.length > 1" class="field">
           <span>App</span>
-          <select v-model="modulePath">
+          <select v-model="state.module">
             <option v-for="app of apps" :key="app.path">{{ app.path }}</option>
           </select>
         </label>
         <label class="field">
           <span>Variant</span>
-          <select v-model="variant">
+          <select v-model="state.variant">
             <option v-for="{ name } of variants" :key="name">{{ name }}</option>
           </select>
         </label>
+        <label class="field">
+          <span>Device</span>
+          <DeviceSelect none="Start an emulator" />
+        </label>
         <span class="spread" />
-        <button type="button" class="primary" :disabled="progress !== undefined" @click="run"><Play :size="14" />Run</button>
-        <button type="button" :disabled="progress !== undefined" @click="build('apk')"><Hammer :size="14" />Build APK</button>
-        <button type="button" :disabled="progress !== undefined" @click="build('aab')"><Hammer :size="14" />Build bundle</button>
-        <button type="button" :disabled="progress !== undefined" @click="test(false)"><FlaskConical :size="14" />Test</button>
-        <button type="button" :disabled="progress !== undefined || !device()" title="Instrumented tests" @click="test(true)">
-          <FlaskConical :size="14" />Test on device
+        <button type="button" class="primary" title="Builds, installs and launches it" :disabled="busy" @click="run()">
+          <Play :size="14" />Run
+        </button>
+        <button type="button" :disabled="busy" @click="build('apk')"><Hammer :size="14" />Build APK</button>
+        <button type="button" :disabled="busy" @click="build('aab')"><Hammer :size="14" />Build bundle</button>
+        <button type="button" title="Runs the tests in src/test on this computer" :disabled="busy" @click="test(false)">
+          <FlaskConical :size="14" />Unit tests
+        </button>
+        <button
+          type="button"
+          title="Runs the instrumented tests in src/androidTest on the device"
+          :disabled="busy || !device()"
+          @click="test(true)"
+        >
+          <FlaskConical :size="14" />Device tests
         </button>
       </div>
     </QueryState>
 
-    <div v-if="progress && task !== undefined" class="panel state row" role="status">
+    <div v-if="progress" class="panel state row" role="status">
       <div class="spread">
         <p>{{ progress.title }}</p>
         <p class="muted ellipsis">{{ progress.progress?.message ?? 'Starting…' }}</p>
         <progress :value="progress.progress?.percent ?? undefined" max="100" />
       </div>
-      <button type="button" :disabled="progress.cancelling" @click="cancelTask(task)">Cancel</button>
+      <button type="button" :disabled="progress.cancelling" @click="cancelTask(progress.id)">Cancel</button>
     </div>
 
-    <section v-if="failure" class="panel state failed stack" role="alert">
+    <section v-if="state.failure" class="panel state failed stack" role="alert">
       <template v-if="details?.problems?.length">
         <h2>It does not compile</h2>
         <ul class="stack">
@@ -192,34 +214,47 @@ async function test(connected: boolean): Promise<void> {
         </ul>
       </template>
       <template v-else>
-        <pre>{{ failure.message }}</pre>
-        <p v-if="failure.suggestion && !details?.logFile" class="muted selectable">{{ failure.suggestion }}</p>
+        <pre>{{ state.failure.message }}</pre>
+        <p v-if="state.failure.suggestion && !details?.logFile" class="muted selectable">{{ state.failure.suggestion }}</p>
       </template>
       <div v-if="details?.logFile"><button type="button" @click="showFile(details.logFile)">Show complete output</button></div>
     </section>
 
-    <section v-if="tested" class="panel state">
-      <h2>{{ tested.passed }} of {{ tested.total }} tests passed</h2>
+    <section v-if="state.tested" class="panel state">
+      <h2>{{ state.tested.passed }} of {{ state.tested.total }} tests passed</h2>
       <p class="muted">
-        in {{ formatDuration(tested.durationMs) }}{{ tested.skipped ? `, ${tested.skipped} skipped` : '' }}
+        in {{ formatDuration(state.tested.durationMs) }}{{ state.tested.skipped ? `, ${state.tested.skipped} skipped` : '' }}
       </p>
     </section>
 
-    <section v-if="built" class="panel">
-      <p class="state">Built {{ built.variant }} in {{ formatDuration(built.durationMs) }}</p>
-      <ul class="list artifacts">
-        <li v-for="artifact of built.artifacts" :key="artifact.path">
-          <div class="spread">
-            <p class="ellipsis" :title="artifact.path">{{ baseName(artifact.path) }}</p>
-            <p class="muted">
-              {{ [formatBytes(artifact.bytes), artifact.abi, artifact.versionName && `version ${artifact.versionName}`].filter(Boolean).join(', ') }}
-            </p>
+    <section v-if="state.builds.length > 0" class="stack">
+      <h2>Latest builds</h2>
+      <ul class="panel builds">
+        <li v-for="entry of state.builds" :key="entry.module + entry.variant + entry.format">
+          <div class="row build">
+            <div class="spread">
+              <p class="ellipsis">
+                <b>{{ entry.variant }}</b> {{ FORMATS[entry.format] }}{{ apps.length > 1 ? ` of ${entry.module}` : '' }}
+              </p>
+              <p class="muted">Built {{ formatAgo(entry.builtAt) }}, took {{ formatDuration(entry.durationMs) }}</p>
+            </div>
+            <button v-if="entry.format === 'apk'" type="button" title="Installs and launches it without building" :disabled="busy" @click="run(entry)">
+              <Play :size="13" />Run
+            </button>
           </div>
-          <button type="button" @click="showFile(artifact.path)">Show</button>
-          <button type="button" @click="go('signing', artifact.path)">Sign…</button>
-          <button v-if="INSTALLABLE.test(artifact.path)" type="button" :disabled="!device()" @click="installApps([artifact.path])">Install</button>
+          <div v-for="artifact of entry.artifacts" :key="artifact.path" class="row artifact">
+            <p class="spread ellipsis muted" :title="artifact.path">
+              {{ [baseName(artifact.path), formatBytes(artifact.bytes), artifact.abi, artifact.versionName && `version ${artifact.versionName}`].filter(Boolean).join(', ') }}
+            </p>
+            <button type="button" class="plain" @click="showFile(artifact.path)">Show</button>
+            <button type="button" class="plain" @click="go('signing', artifact.path)">Sign…</button>
+            <button v-if="INSTALLABLE.test(artifact.path)" type="button" class="plain" :disabled="!device()" @click="installApps([artifact.path])">
+              Install
+            </button>
+          </div>
         </li>
       </ul>
+      <p class="muted">The next build of a variant replaces the one before. Changes to the code since then are not in it.</p>
     </section>
   </div>
 </template>
@@ -259,8 +294,16 @@ async function test(connected: boolean): Promise<void> {
   color: var(--red);
 }
 
-.artifacts {
+.builds > li {
+  padding: 10px 14px;
+}
+
+.builds > li + li {
   border-top: 1px solid var(--border);
+}
+
+.artifact {
+  gap: 2px;
 }
 
 progress {

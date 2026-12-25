@@ -88,7 +88,8 @@ export const TOOLS: readonly Tool[] = [
   { command: project.build },
   {
     command: project.run,
-    without: ['logs'],
+    // The last build lacks what the agent has just changed.
+    without: ['logs', 'last'],
     description:
       'Uses the connected device, or starts an emulator if there is none. The emulator boots while the app is built.',
   },

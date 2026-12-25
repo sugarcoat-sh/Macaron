@@ -10,13 +10,14 @@ import {
   type Project,
   projectInfoSchema,
   projectLocationSchema,
+  savedBuildSchema,
   testResultSchema,
   type VariantSelection,
 } from '@sugarcoat.sh/macaron-core';
 import { z } from 'zod';
 import { type CommandContext, defineCommand } from '../define.ts';
 import { formatEntry } from './debug.ts';
-import { DEVICE_ERRORS, sizeText, suggestEmulators } from './shared.ts';
+import { DEVICE_ERRORS, dateText, sizeText, suggestEmulators } from './shared.ts';
 
 const PROJECT_ERRORS = [
   'PROJECT_NOT_FOUND',
@@ -91,24 +92,31 @@ async function openProject(context: CommandContext, directory: string | undefine
   }
 }
 
-/** Combines options, configuration and, where a choice is left, the user's answer. */
-async function chooseVariant(
-  context: CommandContext,
-  project: Project,
+/** Combines options and configuration. */
+async function variantDefaults(
+  { macaron: { config } }: CommandContext,
   input: VariantInput,
 ): Promise<VariantSelection> {
   if (input.release && input.debug) {
     throw new MacaronError('INVALID_ARGUMENT', 'Pass either --release or --debug.');
   }
-  const { macaron, prompts, signal, onProgress } = context;
-  const { config } = macaron;
   const buildType = input.release ? 'release' : input.debug ? 'debug' : undefined;
-  const selection: VariantSelection = {
+  return {
     module: input.module ?? (await config.get('project.module'))?.value,
     // The configured variant is a default. Asking for release or debug is more specific.
     variant: input.variant ?? (buildType ? undefined : (await config.get('build.variant'))?.value),
     buildType,
   };
+}
+
+/** Lets the user choose where that leaves a choice. */
+async function chooseVariant(
+  context: CommandContext,
+  project: Project,
+  input: VariantInput,
+): Promise<VariantSelection> {
+  const { prompts, signal, onProgress } = context;
+  const selection = await variantDefaults(context, input);
   for (;;) {
     try {
       const { module, variant } = await project.select(selection, { signal, onProgress });
@@ -180,6 +188,38 @@ export const projectInfo = defineCommand({
   },
 });
 
+export const projectBuilds = defineCommand({
+  path: ['project', 'builds'],
+  summary: 'List the last build of each variant.',
+  description:
+    'Those that Macaron made, as far as their files are still there. The next build of a variant replaces them, and "macaron clean" ' +
+    'deletes them. Whether the sources have changed since is not checked. Does not run Gradle.',
+  input: z.object({ project: projectField }),
+  output: z.object({ builds: z.array(savedBuildSchema) }),
+  errors: ['PROJECT_NOT_FOUND', 'PROJECT_AMBIGUOUS'],
+  examples: [{ command: 'macaron project builds', description: 'See what can be installed right away' }],
+  run: async (context, { project }) => ({ builds: await (await openProject(context, project)).builds() }),
+  render: ({ terminal }, { builds }) => {
+    if (builds.length === 0) {
+      terminal.line('There are no earlier builds.');
+      terminal.note('Make one with "macaron build".');
+      return;
+    }
+    terminal.table(
+      ['MODULE', 'VARIANT', 'BUILT', 'SIZE', 'FILE'],
+      builds.flatMap(({ module, variant, builtAt, artifacts }) =>
+        artifacts.map(({ path, bytes }) => [
+          module,
+          variant,
+          dateText(builtAt),
+          sizeText(bytes),
+          relative(process.cwd(), path),
+        ]),
+      ),
+    );
+  },
+});
+
 export const build = defineCommand({
   path: ['build'],
   summary: 'Build an app.',
@@ -217,7 +257,11 @@ export const build = defineCommand({
   },
 });
 
-const runSchema = z.object({ device: deviceSchema, build: buildResultSchema, launch: appLaunchSchema });
+const runSchema = z.object({
+  device: deviceSchema,
+  build: buildResultSchema.partial({ logFile: true }),
+  launch: appLaunchSchema,
+});
 
 export const run = defineCommand({
   path: ['run'],
@@ -236,6 +280,10 @@ export const run = defineCommand({
       .enum(['auto', 'off'])
       .default('auto')
       .describe('"off" starts the emulator with software emulation, which is very slow.'),
+    last: z
+      .boolean()
+      .default(false)
+      .describe('Use the last build instead of building again. It lacks what was changed since.'),
     logs: z.boolean().default(false).describe('Follow the logs of the app after launching it.'),
     project: projectField,
     gradleArgs: gradleArgsField,
@@ -262,6 +310,7 @@ export const run = defineCommand({
   suggest: { emulator: suggestEmulators() },
   examples: [
     { command: 'macaron run', description: 'Build and run the debug variant' },
+    { command: 'macaron run --last', description: 'Install and launch the last build again' },
     {
       command: 'macaron run --emulator pixel-9 --logs',
       description: 'Run on an emulator and follow the logs',
@@ -293,7 +342,11 @@ export const run = defineCommand({
     return { ...result, device: device.summary };
   },
   render: ({ terminal }, { device, launch: started, build: result }) => {
-    terminal.success(`Built ${result.variant} in ${seconds(result.durationMs)}`);
+    terminal.success(
+      result.logFile === undefined
+        ? `Installed ${result.variant}, built ${dateText(result.builtAt)}`
+        : `Built ${result.variant} in ${seconds(result.durationMs)}`,
+    );
     terminal.success(`Launched ${started.package} on ${device.name}`);
     terminal.note(`Follow its logs with "macaron logs --app ${started.package} --follow".`);
   },
@@ -304,6 +357,7 @@ async function launch(
   input: VariantInput & {
     emulator?: string;
     acceleration?: 'auto' | 'off';
+    last?: boolean;
     gradleArgs?: string[];
   },
 ) {
@@ -312,7 +366,10 @@ async function launch(
     throw new MacaronError('INVALID_ARGUMENT', 'Pass either --device or --emulator.');
   }
   const project = await openProject(context, input.project);
-  const selection = await chooseVariant(context, project, input);
+  // Asking Gradle which variants there are takes longer than all of the rest.
+  const selection = input.last
+    ? await variantDefaults(context, input)
+    : await chooseVariant(context, project, input);
   let device: Awaited<ReturnType<CommandContext['device']>> | undefined;
   if (input.emulator === undefined) {
     device = await context.device().catch((error: unknown) => {
@@ -327,6 +384,7 @@ async function launch(
     device,
     emulator: input.emulator ?? (device ? undefined : await pickEmulator(context)),
     acceleration: input.acceleration,
+    last: input.last,
     bootTimeout: options.timeout,
     gradleArgs: input.gradleArgs,
     signal,
@@ -359,7 +417,7 @@ export const test = defineCommand({
   path: ['test'],
   summary: 'Run the tests of an app or library.',
   description:
-    'Runs unit tests on this computer, or with --connected instrumented tests on a device. ' +
+    'Runs unit tests on this computer, or with --connected instrumented tests on a device, where the app stays installed. ' +
     'Failed tests are listed in the error, with their stack traces in its details.',
   input: z.object({
     ...variantFields,

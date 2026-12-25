@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { afterAll, describe, expect, it, type TestContext } from 'vitest';
+import { afterAll, describe, expect, it, type TestContext, vi } from 'vitest';
 import type { MethodEvent, PromptParams } from '../../src/rpc-client.ts';
 import { type Progress, RpcClient } from '../../src/rpc-client.ts';
 import { APP, FakeSdk, IMAGE, phone } from './fake-sdk.ts';
@@ -92,6 +92,38 @@ describe.skipIf(process.platform === 'win32').concurrent('macaron rpc', () => {
     ]);
     // The session goes on.
     expect((await client.call('device.list', {})).devices).toHaveLength(2);
+  });
+
+  it('sends the screen as video, for as long as it is on', async (test) => {
+    const sdk = new FakeSdk({ devices: [phone({ recorder: 'picky' })] });
+    const { client } = await connect(test, sdk);
+    const stop = new AbortController();
+    const events: MethodEvent<'screen.stream'>[] = [];
+    const done = client.stream('screen.stream', {}, (batch) => events.push(...batch), {
+      signal: stop.signal,
+    });
+    const until = (check: () => void) => vi.waitFor(check, { timeout: 15_000, interval: 20 });
+    const screens = () => events.flatMap(({ screen }) => screen ?? []);
+    const keys = () => events.filter(({ picture }) => picture?.key);
+
+    // The recorder of this one turns down the size at first.
+    await until(() => expect(events.filter(({ picture }) => picture)).toHaveLength(11));
+    expect(screens()[0]).toEqual({ on: true, width: 1080, height: 2340 });
+    expect(keys()[0]?.picture?.codec).toBe('avc1.42c029');
+
+    sdk.write({ devices: [phone({ asleep: true })] });
+    await until(() => expect(screens().at(-1)?.on).toBe(false));
+    sdk.write({ devices: [phone({ rotated: true })] });
+    await until(() => expect(screens().at(-1)).toEqual({ on: true, width: 2340, height: 1080 }));
+    await until(() => expect(keys()).toHaveLength(2));
+    stop.abort();
+    await done;
+
+    const { client: other } = await connect(test, new FakeSdk({ devices: [phone({ recorder: 'fails' })] }));
+    await expect(other.stream('screen.stream', {}, () => {})).rejects.toMatchObject({
+      code: 'SCREEN_CAPTURE_FAILED',
+      message: expect.stringContaining('unable to configure'),
+    });
   });
 
   it('reports progress, and cancels', async (test) => {

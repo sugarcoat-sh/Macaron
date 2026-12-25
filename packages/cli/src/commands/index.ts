@@ -42,6 +42,7 @@ export const COMMANDS: readonly AnyCommand[] = [
   project.test,
   project.clean,
   project.projectInfo,
+  project.projectBuilds,
   publishing.publish,
   publishing.publishStatus,
   publishing.publishPromote,

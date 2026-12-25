@@ -32,7 +32,10 @@ export interface FakeDevice {
   packages?: Record<string, { uid: number }>;
   installFailure?: string;
   screen?: 'truncated';
-  recorder?: 'old' | 'slow' | 'fails' | 'incomplete';
+  recorder?: 'old' | 'slow' | 'fails' | 'incomplete' | 'picky';
+  asleep?: boolean;
+  rotated?: boolean;
+  props?: Record<string, string>;
   /** What uiautomator prints, one after another. */
   ui?: string[];
   logcat?: 'dies';
@@ -48,6 +51,8 @@ export interface FakeDevice {
 interface State {
   devices: FakeDevice[];
   adb?: 'no-server' | 'garbage';
+  /** A device with wireless debugging. Once it is paired, adb may find it by itself. */
+  network?: { name: string; address: string; discovered?: boolean; device?: Partial<FakeDevice> };
   install?: 'fails' | 'incomplete';
   emulator?: {
     exit?: string;
@@ -99,7 +104,13 @@ export class FakeSdk {
     }
     mkdirSync(join(this.sdk, 'cmdline-tools'), { recursive: true });
     mkdirSync(join(this.sdk, 'sdcard/Download'), { recursive: true });
-    for (const name of ['screenshot.png', 'logcat.txt', 'avdmanager-devices.txt', 'android-sdk-list.txt'])
+    for (const name of [
+      'screenshot.png',
+      'screen.h264',
+      'logcat.txt',
+      'avdmanager-devices.txt',
+      'android-sdk-list.txt',
+    ])
       copyFileSync(join(FIXTURES, name), join(this.sdk, name));
     // avdmanager needs a Java installation to be found.
     mkdirSync(join(this.home, 'jdk/bin'), { recursive: true });
